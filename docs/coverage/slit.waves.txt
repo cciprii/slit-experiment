@@ -1,0 +1,30 @@
+    1: """Small complex-amplitude toolkit for coherent waves."""
+
+    1: from dataclasses import dataclass
+    1: from math import cos, isfinite, sin
+
+
+    3: @dataclass(frozen=True)
+    2: class Amplitude:
+    1:     """A complex wave amplitude given by its real and imaginary components."""
+
+    1:     real: float
+    1:     imag: float
+
+    1:     def __post_init__(self) -> None:
+               """Reject undefined components before they contaminate an intensity."""
+78569:         if not (isfinite(self.real) and isfinite(self.imag)):
+    7:             raise ValueError("Both amplitude components must be finite.")
+
+    2:     @classmethod
+    2:     def unit(cls, phase: float) -> "Amplitude":
+               """Create a wave of unit magnitude at the given phase in radians."""
+39308:         return cls(cos(phase), sin(phase))
+
+    1:     def __add__(self, other: "Amplitude") -> "Amplitude":
+               """Superpose two waves by adding their components."""
+39253:         return Amplitude(self.real + other.real, self.imag + other.imag)
+
+    1:     def intensity(self) -> float:
+               """Return the squared magnitude of this amplitude."""
+39253:         return self.real**2 + self.imag**2
