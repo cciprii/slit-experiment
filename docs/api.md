@@ -30,6 +30,22 @@ Draw successive crests in a forward-facing cone, spaced by one wavelength.
 
 Render a frame at a nonnegative simulation time with the given probe sample.
 
+## [slit/controls.py](../slit/controls.py)
+
+Size the desktop controls and handle direct selection on a slider track.
+
+### `control_size(width: int, height: int) -> int`
+
+Choose a readable pixel font size from the whole window, including controls.
+
+### `resize_controls(sliders: list[tk.Scale], buttons: tuple[tk.Button, ...], size: int) -> None`
+
+Grow labels, handles, tracks and buttons together, limiting drag distance.
+
+### `select_value(event: tk.Event) -> None`
+
+Jump to a track click before Tk starts its normal handle drag.
+
 ## [slit/desktop.py](../slit/desktop.py)
 
 Interactive desktop controls for the double-slit experiment.
@@ -38,13 +54,33 @@ Interactive desktop controls for the double-slit experiment.
 
 Open the desktop window and update the pattern as sliders move.
 
-### `update(_value: str='') -> None`
+### `fit_controls(event: tk.Event) -> None`
 
-Read all three bounded controls and retain the new Tk image.
+React only to changes in the window size, not child widget geometry.
+
+### `paint() -> None`
+
+Display the current frame at the canvas scale without advancing time.
+
+### `resize() -> None`
+
+Apply the latest canvas size, including while paused or showing the graph.
+
+### `request_resize(_event: tk.Event) -> None`
+
+Combine consecutive geometry events into one redraw at idle.
+
+### `update() -> None`
+
+Render the selected view at its original resolution before scaling.
+
+### `request_update(_value: str) -> None`
+
+Let the next frame read the latest slider values after a burst of input.
 
 ### `tick() -> None`
 
-Advance by real elapsed time so a delayed frame never slows the waves.
+Render one pending change or advance the animation using elapsed time.
 
 ### `refresh_playback() -> None`
 
@@ -101,6 +137,26 @@ Return the distance between adjacent maxima, λL/d in millimetres.
 ### `profile(self) -> list[float]`
 
 Sample relative intensity left to right, including both detector edges.
+
+## [slit/viewport.py](../slit/viewport.py)
+
+Fit the optical display to its canvas and translate pointer coordinates.
+
+### `Viewport`
+
+Pixel size and top-left corner of the image within the canvas.
+
+### `fit(cls, width: int, height: int) -> 'Viewport'`
+
+Centre the largest proportional image that fits the available space.
+
+### `project(self, frame: Image.Image) -> Image.Image`
+
+Scale an original frame once, avoiding copies at the native size.
+
+### `frame_point(self, x: int, y: int) -> tuple[int, int]`
+
+Map canvas pixels to the original frame, including drags past its edges.
 
 ## [slit/waves.py](../slit/waves.py)
 

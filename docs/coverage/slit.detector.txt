@@ -9,53 +9,54 @@
     1: MUTED = "#a8bbce"
     1: LEFT = 60
     1: WIDTH = HALF_SCREEN_MM * 2 * SAMPLES_PER_MM
+    1: FRAME_SIZE = (WIDTH + 2 * LEFT, 426)
 
 
     1: def intensity_color(intensity: float) -> tuple[int, int, int]:
            """Map a normalized intensity to the shared teal display scale."""
-36684:     return (8 + round(106 * intensity), 15 + round(220 * intensity),
-18342:             26 + round(194 * intensity))
+47504:     return (8 + round(106 * intensity), 15 + round(220 * intensity),
+23752:             26 + round(194 * intensity))
 
 
     1: def readout(probe: int, profile: list[float]) -> str:
            """Format the position and relative intensity of a detector sample."""
-   30:     mm = probe / SAMPLES_PER_MM - HALF_SCREEN_MM
-   30:     return f"Probe   {mm:+.3f} mm       Relative intensity   {profile[probe]:.1%}"
+   40:     mm = probe / SAMPLES_PER_MM - HALF_SCREEN_MM
+   40:     return f"Probe   {mm:+.3f} mm       Relative intensity   {profile[probe]:.1%}"
 
 
     1: def render(setup: Experiment, probe: int = WIDTH // 2) -> Image.Image:
            """Plot the pattern and mark a zero-based detector sample in amber."""
-   24:     if type(probe) is not int or not 0 <= probe <= WIDTH:
+   29:     if type(probe) is not int or not 0 <= probe <= WIDTH:
     5:         raise ValueError("Choose a sample on the detector.")
-   19:     image = Image.new("RGB", (WIDTH + 2 * LEFT, 426), BACKGROUND)
-   19:     draw = ImageDraw.Draw(image)
-   19:     label = ImageFont.load_default(size=15)
-   19:     title = ImageFont.load_default(size=22)
-   19:     draw.text((LEFT, 22), "Double slit   /   Wave intensity", TEXT, font=title)
-   38:     draw.text((LEFT + WIDTH, 26), f"Fringe spacing   {setup.spacing_mm:.3f} mm",
-   19:               "#74ebdc", font=label, anchor="ra")
-   19:     curve = []
-   19:     profile = setup.profile()
-15238:     for offset, intensity in enumerate(profile):
-15219:         x = LEFT + offset
-15219:         draw.line((x, 69, x, 196), intensity_color(intensity))
-15219:         curve.append((x, 316 - round(88 * intensity)))
+   24:     image = Image.new("RGB", FRAME_SIZE, BACKGROUND)
+   24:     draw = ImageDraw.Draw(image)
+   24:     label = ImageFont.load_default(size=15)
+   24:     title = ImageFont.load_default(size=22)
+   24:     draw.text((LEFT, 22), "Double slit   /   Wave intensity", TEXT, font=title)
+   48:     draw.text((LEFT + WIDTH, 26), f"Fringe spacing   {setup.spacing_mm:.3f} mm",
+   24:               "#74ebdc", font=label, anchor="ra")
+   24:     curve = []
+   24:     profile = setup.profile()
+19248:     for offset, intensity in enumerate(profile):
+19224:         x = LEFT + offset
+19224:         draw.line((x, 69, x, 196), intensity_color(intensity))
+19224:         curve.append((x, 316 - round(88 * intensity)))
 
-   76:     for level, y in (("1", 228), ("0.5", 272), ("0", 316)):
-   57:         draw.text((LEFT - 12, y), level, MUTED, font=label, anchor="rm")
-   57:         draw.line((LEFT, y, LEFT + WIDTH, y), "#344457")
-  228:     for mm in range(-HALF_SCREEN_MM, HALF_SCREEN_MM + 1, 2):
-  209:         x = LEFT + (HALF_SCREEN_MM + mm) * SAMPLES_PER_MM
-  209:         draw.line((x, 222, x, 322), "#566b7f" if mm == 0 else "#273747")
-  209:         draw.text((x, 335), str(mm), MUTED, font=label, anchor="mm")
-   19:     draw.line(curve, "#74ebdc", width=2)
-   38:     draw.text((LEFT + WIDTH // 2, 362), "Detector position (mm)", TEXT,
-   19:               font=label, anchor="mm")
-   19:     x, y = curve[probe]
-   19:     amber = "#ffca70"
-   19:     draw.polygon([(x - 5, 60), (x + 5, 60), (x, 67)], fill=amber)
-   19:     draw.line((x, 198, x, 320), amber)
-   19:     draw.ellipse((x - 5, y - 5, x + 5, y + 5), fill=BACKGROUND, outline=amber, width=2)
-   19:     draw.text((LEFT, 394), readout(probe, profile), amber, font=label)
-   19:     draw.text((LEFT + WIDTH, 394), "Click or drag to measure", MUTED, font=label, anchor="ra")
-   19:     return image
+   96:     for level, y in (("1", 228), ("0.5", 272), ("0", 316)):
+   72:         draw.text((LEFT - 12, y), level, MUTED, font=label, anchor="rm")
+   72:         draw.line((LEFT, y, LEFT + WIDTH, y), "#344457")
+  288:     for mm in range(-HALF_SCREEN_MM, HALF_SCREEN_MM + 1, 2):
+  264:         x = LEFT + (HALF_SCREEN_MM + mm) * SAMPLES_PER_MM
+  264:         draw.line((x, 222, x, 322), "#566b7f" if mm == 0 else "#273747")
+  264:         draw.text((x, 335), str(mm), MUTED, font=label, anchor="mm")
+   24:     draw.line(curve, "#74ebdc", width=2)
+   48:     draw.text((LEFT + WIDTH // 2, 362), "Detector position (mm)", TEXT,
+   24:               font=label, anchor="mm")
+   24:     x, y = curve[probe]
+   24:     amber = "#ffca70"
+   24:     draw.polygon([(x - 5, 60), (x + 5, 60), (x, 67)], fill=amber)
+   24:     draw.line((x, 198, x, 320), amber)
+   24:     draw.ellipse((x - 5, y - 5, x + 5, y + 5), fill=BACKGROUND, outline=amber, width=2)
+   24:     draw.text((LEFT, 394), readout(probe, profile), amber, font=label)
+   24:     draw.text((LEFT + WIDTH, 394), "Click or drag to measure", MUTED, font=label, anchor="ra")
+   24:     return image

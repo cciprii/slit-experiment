@@ -5,7 +5,7 @@ from math import atan2, degrees, hypot, isfinite
 
 from PIL import Image, ImageDraw, ImageFont
 
-from .detector import BACKGROUND, LEFT, MUTED, TEXT, WIDTH, intensity_color, readout
+from .detector import BACKGROUND, FRAME_SIZE, LEFT, MUTED, TEXT, WIDTH, intensity_color, readout
 from .experiment import Experiment, HALF_SCREEN_MM
 
 SOURCE_X, SCREEN_X = 90, 700
@@ -24,7 +24,7 @@ def probe_at(y: int) -> int:
 @lru_cache(maxsize=1)
 def _apparatus(setup: Experiment, probe: int) -> Image.Image:
     """Cache stationary labels, detector colours and probe for the current setup."""
-    image = Image.new("RGB", (WIDTH + 2 * LEFT, 426), BACKGROUND)
+    image = Image.new("RGB", FRAME_SIZE, BACKGROUND)
     draw = ImageDraw.Draw(image)
     label = ImageFont.load_default(size=15)
     draw.text((LEFT, 22), "Double slit   /   Wavefronts", TEXT,

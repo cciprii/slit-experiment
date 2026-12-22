@@ -58,6 +58,23 @@ determines the brightness on the screen.
 The wave diagram uses exaggerated distances and a slowed clock to make the
 motion visible. Use the detector scale and intensity graph for measurements.
 
+## Resize the window
+
+Drag a corner or maximize the window. The animation and graph stay centred
+and keep their proportions. Extra space appears at the sides or above and
+below the image. Labels, buttons, slider handles and tracks resize together.
+Tracks stop growing at 420 pixels to keep the full range within easy reach.
+The minimum window size is 720 × 480 pixels.
+
+Click anywhere on a slider track to jump to a value, or drag the handle.
+The simulation uses the latest slider values for each frame. With the
+animation paused, you can still adjust the settings and see the result.
+
+To check the probe, pause the animation and place it on a dark band.
+Resize the window and switch to **Intensity graph**. The position and
+intensity should be unchanged. Switch back to **Wave animation** and click
+**Resume** to continue from the same phase.
+
 ## Try a measurement
 
 1. Click **Reset experiment** and select **Intensity graph**. The centre reads 100% and

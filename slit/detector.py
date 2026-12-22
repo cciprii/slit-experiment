@@ -9,6 +9,7 @@ TEXT = "#eef5fa"
 MUTED = "#a8bbce"
 LEFT = 60
 WIDTH = HALF_SCREEN_MM * 2 * SAMPLES_PER_MM
+FRAME_SIZE = (WIDTH + 2 * LEFT, 426)
 
 
 def intensity_color(intensity: float) -> tuple[int, int, int]:
@@ -27,7 +28,7 @@ def render(setup: Experiment, probe: int = WIDTH // 2) -> Image.Image:
     """Plot the pattern and mark a zero-based detector sample in amber."""
     if type(probe) is not int or not 0 <= probe <= WIDTH:
         raise ValueError("Choose a sample on the detector.")
-    image = Image.new("RGB", (WIDTH + 2 * LEFT, 426), BACKGROUND)
+    image = Image.new("RGB", FRAME_SIZE, BACKGROUND)
     draw = ImageDraw.Draw(image)
     label = ImageFont.load_default(size=15)
     title = ImageFont.load_default(size=22)

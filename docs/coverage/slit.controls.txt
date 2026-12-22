@@ -1,0 +1,31 @@
+    1: """Size the desktop controls and handle direct selection on a slider track."""
+
+    1: import tkinter as tk
+
+    1: from .detector import FRAME_SIZE
+
+
+    1: def control_size(width: int, height: int) -> int:
+           """Choose a readable pixel font size from the whole window, including controls."""
+    3:     scale = min(width / FRAME_SIZE[0], height / (FRAME_SIZE[1] + 140))
+    3:     return max(12, min(32, round(14 * scale)))
+
+
+    1: def resize_controls(sliders: list[tk.Scale], buttons: tuple[tk.Button, ...], size: int) -> None:
+           """Grow labels, handles, tracks and buttons together, limiting drag distance."""
+    8:     font = ("DejaVu Sans", -size)  # Negative Tk font sizes are in pixels.
+   32:     for slider in sliders:
+   48:         slider.configure(font=font, width=size, sliderlength=2 * size,
+   24:                          length=min(420, 18 * size))
+   24:         slider.grid_configure(pady=(0, size))
+   32:     for button in buttons:
+   24:         button.configure(font=font, padx=size, pady=size // 2)
+   24:         button.grid_configure(pady=(0, size))
+
+
+    1: def select_value(event: tk.Event) -> None:
+           """Jump to a track click before Tk starts its normal handle drag."""
+    2:     slider = event.widget
+    2:     if slider.identify(event.x, event.y) in ("trough1", "trough2"):
+               # Tk's coordinate-aware get accounts for the handle size and end stops.
+    1:         slider.set(slider.tk.call(str(slider), "get", event.x, event.y))

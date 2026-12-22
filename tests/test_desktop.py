@@ -38,69 +38,178 @@ class DesktopTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 render(Experiment(), index)
 
-    @patch("slit.desktop.ImageTk.PhotoImage", side_effect=keep_image)
-    @patch("slit.desktop.tk.Button")
-    @patch("slit.desktop.tk.Label")
-    @patch("slit.desktop.tk.Scale", autospec=True)
-    @patch("slit.desktop.tk.Tk")
-    @patch("slit.desktop.monotonic", return_value=10.0)
-    def test_launch_probe_sliders_and_reset(self, clock, root, scale, label, button, photo):
-        """Verify that the probe stays pinned as settings change and resets to centre."""
-        sliders = [MagicMock() for _ in range(3)]
-        scale.side_effect = sliders
-        for slider in sliders:
-            slider.get.side_effect = partial(slider_value, slider)
-        playback, switch, reset = MagicMock(), MagicMock(), MagicMock()
-        button.side_effect = [playback, switch, reset]
-        runpy.run_module("slit", run_name="__main__")
-        root.return_value.mainloop.assert_called_once()
-        display = label.return_value
-        events = dict(call.args for call in display.bind.call_args_list)
-        pause, change_view, restore = [call.kwargs["command"] for call in button.call_args_list]
-        window = root.return_value
-        self.assertEqual(display.image, render_waves(Experiment(), 0))
-        clock.return_value += 0.125
-        window.after.call_args.args[1]()
-        moving = render_waves(Experiment(), 0.125)
-        self.assertEqual(display.image, moving)
-        pause()
-        window.after_cancel.assert_called_once_with(window.after.return_value)
-        playback.configure.assert_called_with(text="Resume", state="normal")
-        clock.return_value += 60
-        events["<Button-1>"](SimpleNamespace(y=181))
-        self.assertEqual(display.image, render_waves(Experiment(), 0.125, 460))
-        self.assertEqual(window.after.call_count, 2)
-        change_view()
-        self.assertEqual(display.image, render(Experiment(), 460))
-        playback.configure.assert_called_with(text="Resume", state="disabled")
-        change_view()
-        pause()
-        self.assertEqual(window.after.call_count, 3)
-        clock.return_value += 0.125
-        window.after.call_args.args[1]()
-        self.assertEqual(display.image, render_waves(Experiment(), 0.25, 460))
-        change_view()
-        self.assertEqual(window.after_cancel.call_count, 2)
-        self.assertEqual(display.image, render(Experiment(), 460))
 
-        events["<Button-1>"](SimpleNamespace(x=520))
-        self.assertEqual(display.image, render(Experiment(), 460))
+class InteractionTests(unittest.TestCase):
+    """Drive the desktop with simulated Tk events and the actual image renderers."""
+
+    def setUp(self):
+        """Start the application with a controlled clock, canvas and slider values."""
+        self.clock = self.enterContext(patch("slit.desktop.monotonic", return_value=10.0))
+        self.window = self.enterContext(patch("slit.desktop.tk.Tk")).return_value
+        self.display = self.enterContext(patch("slit.desktop.tk.Canvas")).return_value
+        self.scale = self.enterContext(patch("slit.desktop.tk.Scale", autospec=True))
+        button = self.enterContext(patch("slit.desktop.tk.Button"))
+        self.enterContext(patch("slit.desktop.ImageTk.PhotoImage", side_effect=keep_image))
+        self.sliders = [MagicMock() for _ in range(3)]
+        self.scale.side_effect = self.sliders
+        for slider in self.sliders:
+            slider.get.side_effect = partial(slider_value, slider)
+        self.playback = MagicMock()
+        button.side_effect = [self.playback, MagicMock(), MagicMock()]
+        runpy.run_module("slit", run_name="__main__")
+        self.window.mainloop.assert_called_once()
+        self.events = dict(call.args for call in self.display.bind.call_args_list)
+        self.pause, self.change_view, self.restore = [
+            call.kwargs["command"] for call in button.call_args_list
+        ]
+
+    def test_controls_follow_window_size(self):
+        """Check that the labels, tracks, handles and buttons resize together."""
+        configure = self.window.bind.call_args.args[1]
+        configure(SimpleNamespace(widget=self.display, width=920, height=426))
+        configure(SimpleNamespace(widget=self.window, width=1920, height=1080))
+        for slider in self.sliders:
+            options = slider.configure.call_args.kwargs
+            self.assertEqual(options["font"][1], -27)
+            self.assertEqual(options["sliderlength"], 54)
+            self.assertEqual(options["width"], 27)
+            self.assertEqual(options["length"], 420)
+        self.assertEqual(self.playback.configure.call_args.kwargs["font"][1], -27)
+        calls = self.playback.configure.call_count
+        configure(SimpleNamespace(widget=self.window, width=1919, height=1080))
+        self.assertEqual(self.playback.configure.call_count, calls)
+        configure(SimpleNamespace(widget=self.window, width=720, height=480))
+        self.assertEqual(self.playback.configure.call_args.kwargs["font"][1], -12)
+        self.assertEqual(self.sliders[0].configure.call_args.kwargs["length"], 216)
+
+    def test_track_click_and_handle_drag(self):
+        """Jump on a track click and leave ordinary dragging to Tk."""
+        slider = self.sliders[0]
+        select = slider.bind.call_args.args[1]
+        event = SimpleNamespace(widget=slider, x=140, y=40)
+        slider.identify.return_value = "slider"
+        select(event)
+        slider.set.assert_called_once_with(520)
+        slider.identify.return_value = "trough2"
+        slider.tk.call.return_value = 580
+        select(event)
+        slider.tk.call.assert_called_once_with(str(slider), "get", 140, 40)
+        slider.set.assert_called_with(580)
+
+    def test_rapid_slider_events_share_one_frame(self):
+        """Draw the newest value only, both during playback and while paused."""
+        slider = self.sliders[0]
+        changed = slider.configure.call_args.kwargs["command"]
+        for value in range(521, 621):
+            slider.set(value)
+            changed(str(value))
+        self.window.after.assert_called_once()
+        self.display.itemconfigure.assert_called_once()
+        self.window.after.call_args.args[1]()
+        self.assertEqual(self.display.image, render_waves(Experiment(620), 0))
+        self.pause()
+        self.window.after.reset_mock()
+        self.display.itemconfigure.reset_mock()
+        for value in range(619, 519, -1):
+            slider.set(value)
+            changed(str(value))
+        self.window.after.assert_called_once()
+        self.display.itemconfigure.assert_not_called()
+        self.window.after.call_args.args[1]()
+        self.assertEqual(self.display.image, render_waves(Experiment(), 0))
+        self.window.after.assert_called_once()
+
+    def test_resize_both_views(self):
+        """Keep phase, probe and timers intact through tall, wide and restored sizes."""
+        self.pause()
+        canvas = self.display
+        resize = self.events["<Configure>"]
+        resize(SimpleNamespace(width=1000, height=800))
+        resize(SimpleNamespace(width=1840, height=952))
+        canvas.after_idle.assert_called_once()
+        canvas.winfo_width.return_value = 1840
+        canvas.winfo_height.return_value = 952
+        canvas.after_idle.call_args.args[0]()
+        canvas.coords.assert_called_with(canvas.create_image.return_value, 0, 50)
+        self.assertEqual(canvas.image.size, (1840, 852))
+
+        # In a doubled frame, a probe at y=181 is 362 pixels below the top margin.
+        self.events["<Button-1>"](SimpleNamespace(x=1500, y=412))
+        self.assertEqual(canvas.image, render_waves(Experiment(), 0, 460).resize((1840, 852)))
+        self.change_view()
+        self.assertEqual(canvas.image, render(Experiment(), 460).resize((1840, 852)))
+
+        canvas.winfo_width.return_value = 1120
+        canvas.winfo_height.return_value = 426
+        resize(SimpleNamespace(width=1120, height=426))
+        canvas.after_idle.call_args.args[0]()
+        canvas.coords.assert_called_with(canvas.create_image.return_value, 100, 0)
+        self.assertEqual(canvas.image, render(Experiment(), 460))
+        self.events["<B1-Motion>"](SimpleNamespace(x=500, y=150))
+        self.assertEqual(canvas.image, render(Experiment(), 340))
+        self.change_view()
+        self.assertEqual(canvas.image, render_waves(Experiment(), 0, 340))
+        self.window.after.assert_called_once()
+        self.playback.configure.assert_called_with(text="Resume", state="normal")
+
+    def test_resize_while_playing(self):
+        """Keep a single animation timer and render each new frame at the fitted size."""
+        canvas = self.display
+        canvas.winfo_width.return_value = 720
+        canvas.winfo_height.return_value = 400
+        self.events["<Configure>"](SimpleNamespace(width=720, height=400))
+        canvas.after_idle.call_args.args[0]()
+        self.window.after.assert_called_once()
+        self.clock.return_value += 0.125
+        self.window.after.call_args.args[1]()
+        self.assertEqual(canvas.image, render_waves(Experiment(), 0.125).resize((720, 333)))
+
+    def test_launch_probe_sliders_and_reset(self):
+        """Verify that the probe stays pinned as settings change and resets to centre."""
+        self.assertEqual(self.display.image, render_waves(Experiment(), 0))
+        self.clock.return_value += 0.125
+        self.window.after.call_args.args[1]()
+        moving = render_waves(Experiment(), 0.125)
+        self.assertEqual(self.display.image, moving)
+        self.pause()
+        self.window.after_cancel.assert_called_once_with(self.window.after.return_value)
+        self.playback.configure.assert_called_with(text="Resume", state="normal")
+        self.clock.return_value += 60
+        self.events["<Button-1>"](SimpleNamespace(x=750, y=181))
+        self.assertEqual(self.display.image, render_waves(Experiment(), 0.125, 460))
+        self.assertEqual(self.window.after.call_count, 2)
+        self.change_view()
+        self.assertEqual(self.display.image, render(Experiment(), 460))
+        self.playback.configure.assert_called_with(text="Resume", state="disabled")
+        self.change_view()
+        self.pause()
+        self.assertEqual(self.window.after.call_count, 3)
+        self.clock.return_value += 0.125
+        self.window.after.call_args.args[1]()
+        self.assertEqual(self.display.image, render_waves(Experiment(), 0.25, 460))
+        self.change_view()
+        self.assertEqual(self.window.after_cancel.call_count, 2)
+        self.assertEqual(self.display.image, render(Experiment(), 460))
+
+        self.events["<Button-1>"](SimpleNamespace(x=520, y=150))
+        self.assertEqual(self.display.image, render(Experiment(), 460))
         settings = [520, 260, 150]
         for index, (slider, new_value, limits) in enumerate(zip(
-            sliders, (650, 200, 200), ((400, 700), (100, 500), (50, 250))
+            self.sliders, (650, 200, 200), ((400, 700), (100, 500), (50, 250))
         )):
-            options = scale.call_args_list[index].kwargs
+            options = self.scale.call_args_list[index].kwargs
             self.assertEqual((options["from_"], options["to"]), limits)
             slider.set.assert_called_once_with(settings[index])
             settings[index] = new_value
             slider.set(new_value)
             slider.configure.call_args.kwargs["command"](str(new_value))
-            self.assertEqual(display.image, render(Experiment(*settings), 460))
+            self.window.after.call_args.args[1]()
+            self.assertEqual(self.display.image, render(Experiment(*settings), 460))
 
         for x, index in ((-100, 0), (999, 800)):
-            events["<B1-Motion>"](SimpleNamespace(x=x))
-            self.assertEqual(display.image, render(Experiment(*settings), index))
-        restore()
-        self.assertEqual(display.image, render(Experiment()))
-        change_view()
-        self.assertEqual(display.image, render_waves(Experiment(), 0))
+            self.events["<B1-Motion>"](SimpleNamespace(x=x, y=150))
+            self.assertEqual(self.display.image, render(Experiment(*settings), index))
+        self.restore()
+        self.assertEqual(self.display.image, render(Experiment()))
+        self.change_view()
+        self.assertEqual(self.display.image, render_waves(Experiment(), 0))

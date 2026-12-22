@@ -13,18 +13,18 @@
 
     1:     def __post_init__(self) -> None:
                """Reject undefined components before they contaminate an intensity."""
-78569:         if not (isfinite(self.real) and isfinite(self.imag)):
+94599:         if not (isfinite(self.real) and isfinite(self.imag)):
     7:             raise ValueError("Both amplitude components must be finite.")
 
     2:     @classmethod
     2:     def unit(cls, phase: float) -> "Amplitude":
                """Create a wave of unit magnitude at the given phase in radians."""
-39308:         return cls(cos(phase), sin(phase))
+47328:         return cls(cos(phase), sin(phase))
 
     1:     def __add__(self, other: "Amplitude") -> "Amplitude":
                """Superpose two waves by adding their components."""
-39253:         return Amplitude(self.real + other.real, self.imag + other.imag)
+47263:         return Amplitude(self.real + other.real, self.imag + other.imag)
 
     1:     def intensity(self) -> float:
                """Return the squared magnitude of this amplitude."""
-39253:         return self.real**2 + self.imag**2
+47263:         return self.real**2 + self.imag**2

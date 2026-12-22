@@ -23,27 +23,27 @@
 
     1:     def __post_init__(self) -> None:
                """Reject invalid inputs, including booleans and non-finite numbers."""
-  340:         for value, (low, high), name in (
-  100:             (self.wavelength_nm, WAVELENGTH_NM, "Wavelength (nm)"),
-  100:             (self.separation_um, SEPARATION_UM, "Slit separation (µm)"),
-  100:             (self.distance_cm, DISTANCE_CM, "Screen distance (cm)"),
+  448:         for value, (low, high), name in (
+  127:             (self.wavelength_nm, WAVELENGTH_NM, "Wavelength (nm)"),
+  127:             (self.separation_um, SEPARATION_UM, "Slit separation (µm)"),
+  127:             (self.distance_cm, DISTANCE_CM, "Screen distance (cm)"),
                ):
-  270:             if type(value) is not int or not low <= value <= high:
+  351:             if type(value) is not int or not low <= value <= high:
    30:                 raise ValueError(f"{name} must be an integer from {low} to {high}.")
 
     2:     @property
     2:     def spacing_mm(self) -> float:
                """Return the distance between adjacent maxima, λL/d in millimetres."""
-39283:         return self.wavelength_nm * self.distance_cm / (100 * self.separation_um)
+47303:         return self.wavelength_nm * self.distance_cm / (100 * self.separation_um)
 
     1:     def profile(self) -> list[float]:
                """Sample relative intensity left to right, including both detector edges."""
-   49:         radius = HALF_SCREEN_MM * SAMPLES_PER_MM
-   49:         first = Amplitude.unit(0)
-   49:         values = []
-39298:         for index in range(-radius, radius + 1):
-39249:             x_mm = index / SAMPLES_PER_MM
-39249:             second = Amplitude.unit(tau * x_mm / self.spacing_mm)
+   59:         radius = HALF_SCREEN_MM * SAMPLES_PER_MM
+   59:         first = Amplitude.unit(0)
+   59:         values = []
+47318:         for index in range(-radius, radius + 1):
+47259:             x_mm = index / SAMPLES_PER_MM
+47259:             second = Amplitude.unit(tau * x_mm / self.spacing_mm)
                    # Equal waves in phase have amplitude 2 and intensity 4.
-39249:             values.append((first + second).intensity() / 4)
-   49:         return values
+47259:             values.append((first + second).intensity() / 4)
+   59:         return values
