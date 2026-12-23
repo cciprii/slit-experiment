@@ -1,7 +1,7 @@
     1: """Small complex-amplitude toolkit for coherent waves."""
 
     1: from dataclasses import dataclass
-    1: from math import cos, isfinite, sin
+    1: from math import cos, isfinite, pi, sin, tau
 
 
     3: @dataclass(frozen=True)
@@ -13,18 +13,57 @@
 
     1:     def __post_init__(self) -> None:
                """Reject undefined components before they contaminate an intensity."""
-94599:         if not (isfinite(self.real) and isfinite(self.imag)):
+57059:         if not (isfinite(self.real) and isfinite(self.imag)):
     7:             raise ValueError("Both amplitude components must be finite.")
 
     2:     @classmethod
     2:     def unit(cls, phase: float) -> "Amplitude":
                """Create a wave of unit magnitude at the given phase in radians."""
-47328:         return cls(cos(phase), sin(phase))
+20167:         return cls(cos(phase), sin(phase))
 
     1:     def __add__(self, other: "Amplitude") -> "Amplitude":
                """Superpose two waves by adding their components."""
-47263:         return Amplitude(self.real + other.real, self.imag + other.imag)
+12019:         return Amplitude(self.real + other.real, self.imag + other.imag)
 
     1:     def intensity(self) -> float:
                """Return the squared magnitude of this amplitude."""
-47263:         return self.real**2 + self.imag**2
+36884:         return self.real**2 + self.imag**2
+
+
+    6: def fresnel_profile(wavelength: float, separation: float, width: float,
+    5:                     source: float, screen: float, step: float, radius: int) -> tuple[float, ...]:
+           """Integrate a centred slit pair in millimetres and return 2*radius+1 intensities.
+
+           The first six arguments are positive lengths in mm. Each opening is narrower
+           than the centre separation. The phase at aperture coordinate u is
+           pi/λ * ((1/source + 1/screen)*u² - 2*x*u/screen), up to a common term.
+           Symmetric points ±u share the quadratic term and combine into a cosine.
+           """
+   72:     lengths = (wavelength, separation, width, source, screen, step)
+  560:     if not all(isfinite(value) and value > 0 for value in lengths) or width >= separation:
+    6:         raise ValueError("Lengths must be positive and the two slits must be distinct.")
+   66:     if type(radius) is not int or radius < 0:
+    3:         raise ValueError("Sample radius must be a nonnegative integer.")
+
+           # Composite Simpson weights integrate one opening. Its mirror is included
+           # by the cosine, so the normalized weights sum to one.
+   63:     intervals = 128
+   63:     curvature = pi / wavelength * (1 / source + 1 / screen)
+   63:     phase_step = tau * step / (wavelength * screen)
+   63:     samples = []
+ 8190:     for i in range(intervals + 1):
+ 8127:         u = separation / 2 + width * (i / intervals - 0.5)
+ 8127:         weight = 1 if i in (0, intervals) else (4 if i % 2 else 2)
+ 8127:         wave = Amplitude.unit(curvature * u * u)
+ 8127:         samples.append((phase_step * u, weight * wave.real, weight * wave.imag))
+
+   63:     half = []
+24928:     for index in range(radius + 1):
+24865:         real = imag = 0.0
+3232450:         for phase, re, im in samples:
+3207585:             factor = cos(index * phase)
+3207585:             real += factor * re
+3207585:             imag += factor * im
+24865:         amplitude = Amplitude(real / (3 * intervals), imag / (3 * intervals))
+24865:         half.append(amplitude.intensity())
+   63:     return tuple(half[:0:-1] + half)

@@ -6,7 +6,8 @@ spot becomes bright.
 
 ![Moving wavefronts pass through two openings and reach the detector](docs/waves.gif)
 
-The 2D detector shows the predicted intensity of light across a 20 mm screen.
+The 20 mm detector opens with two finite slits. Switch to ideal narrow slits
+to see how much of the pattern comes from the width of each opening.
 
 ## Run locally
 
@@ -47,16 +48,21 @@ determines the brightness on the screen.
   click **Resume** to continue. The screen shows time-averaged intensity, so
   its bands stay still while the crests travel.
 - Drag vertically to move the amber probe along the screen. Positive positions
-  are above the centre. The spacing between wavefronts, the gap between the
-  openings and the barrier position respond to the three sliders.
+  are above the centre. The barrier stays fixed. **Source to slits** moves
+  the light source, and **Slits to screen** moves the screen and its detector.
+  The horizontal ruler marks 25 cm intervals on both sides. Halving either
+  distance halves its drawn length without changing the other side. The slit
+  widths and vertical separation are magnified for visibility.
+- **Use ideal slits** treats each opening as a point and disables the width
+  slider. **Use finite slits** restores the physical model. The probe stays
+  in place so you can compare the two readings directly.
 - **Intensity graph** displays the same detector horizontally for precise
   measurements. **Wave animation** brings back the apparatus. Both views keep
   the settings and probe position.
-- **Reset experiment** restores the optical defaults, centres the probe and
+- **Reset experiment** restores finite slits and the optical defaults, centres the probe and
   restarts the wave phase. It preserves the current view and pause state.
 
-The wave diagram uses exaggerated distances and a slowed clock to make the
-motion visible. Use the detector scale and intensity graph for measurements.
+The animation slows the optical oscillations so the wavefronts are visible.
 
 ## Resize the window
 
@@ -64,7 +70,7 @@ Drag a corner or maximize the window. The animation and graph stay centred
 and keep their proportions. Extra space appears at the sides or above and
 below the image. Labels, buttons, slider handles and tracks resize together.
 Tracks stop growing at 420 pixels to keep the full range within easy reach.
-The minimum window size is 720 × 480 pixels.
+The minimum window size is 720 × 540 pixels.
 
 Click anywhere on a slider track to jump to a value, or drag the handle.
 The simulation uses the latest slider values for each frame. With the
@@ -77,46 +83,75 @@ intensity should be unchanged. Switch back to **Wave animation** and click
 
 ## Try a measurement
 
-1. Click **Reset experiment** and select **Intensity graph**. The centre reads 100% and
-   adjacent bright bands are 3.000 mm apart.
-2. Click the band or graph just to the right of centre. Drag the amber probe
-   to **+1.500 mm**. The first minimum reads 0%.
-3. Keep the probe there. Move **Screen distance** from 150 to **75 cm**.
-   The bright bands move closer together. The same point now reads 100%.
-4. Reset, then change one of the other controls. Drag to move quickly or focus
-   a slider and use the arrow keys for one-unit changes. Close the window to quit.
+1. Click **Reset experiment**, then **Intensity graph**. The centre reads
+   99.8% and the nominal period is 3.000 mm.
+2. Drag the probe to **+1.500 mm**. The first minimum reads 0.0% after rounding.
+3. Set **Slits to screen** to **75 cm**. The same point now reads **80.7%**.
+   Click **Use ideal slits** to see a prediction of **100.0%** at that point.
+4. Reset, then move the probe to **+6.000 mm**. Double **Slit width** from
+   **65 to 130 µm**. The reading falls from **40.5% to 0.0%** after rounding.
+   The nominal fringe period stays at 3.000 mm.
+5. Reset again and leave the probe at the centre. Bring **Source to slits**
+   from **100 to 10 cm**. The reading drops from **99.8% to 90.5%** as the
+   incident wavefront curves more sharply. Try that change with ideal slits.
+   The centred source remains equally far from both points, so the two
+   amplitudes still add in phase at the centre.
+6. Focus a slider and use the arrow keys for one-unit changes. Close the window to quit.
 
-| Control | Range | Default | What happens when it increases |
+| Control | Range | Default | Effect |
 | --- | --- | --- | --- |
-| Wavelength | 400–700 nm | 520 nm | Bands spread apart |
-| Slit separation, centre to centre | 100–500 µm | 260 µm | Bands move closer |
-| Slit-to-screen distance | 50–250 cm | 150 cm | Bands spread apart |
-| Probe position | −10 to +10 mm | 0 mm | The probe moves up on the screen or right on the graph |
+| Wavelength | 400–700 nm | 520 nm | Longer waves spread the fringes apart |
+| Slit separation | 100–500 µm | 260 µm | Greater centre separation brings fringes closer |
+| Slits to screen | 50–250 cm | 150 cm | A more distant screen spreads the fringes apart |
+| Source to slits | 10–250 cm | 100 cm | Controls the curvature of the incident wave |
+| Slit width | 5–150 µm | 65 µm | Wider openings narrow the far-field diffraction envelope |
+| Probe position | −10 to +10 mm | 0 mm | Moves up on the screen or right on the graph |
 
-The two images below come from the graph view. They show the same
-measurement before and after halving the distance.
+The width slider stops at least 1 µm below the centre separation. If you bring
+the slits closer, the slider reduces its upper limit and clamps the current
+width as needed. For example, 100 µm separation allows at most 99 µm width.
 
-![Dark at +1.500 mm with the screen at 150 cm](docs/dark.png)
-![Bright at +1.500 mm with the screen at 75 cm](docs/bright.png)
+![Probe at +1.500 mm with the detector 150 cm from the slits](docs/dark.png)
+![The same point receives 80.7 percent at 75 cm](docs/bright.png)
+![Ideal point openings give 100 percent there at 75 cm](docs/ideal.png)
 
 ## How the calculation works
 
-Two equally bright, coherent, narrow slits illuminate a flat detector. In the
-small-angle far-field model, the fringe spacing is `s = λL/d`. At position
-`x` the relative phase is `2πx/s`. Each slit contributes a unit amplitude.
-Adding the two amplitudes, squaring their magnitude and dividing by four
-gives relative intensity. The independent check is `cos²(πx/s)`.
+The source is centred and coherent. Both slits have the same width. The
+calculation uses one transverse dimension, a small-angle approximation and
+uniform amplitude across each opening. It ignores polarization and absolute
+power loss with distance. Each measurement is a fraction of the intensity
+obtained if all contributions arrived in phase. The brightest point in a
+finite-width run can therefore be below 100%.
+
+**Ideal slits.** With wavelength λ, screen distance L and centre separation d,
+the nominal period is `s = λL/d`. At detector position x the two amplitudes
+have relative phase `2πx/s`, giving `cos²(πx/s)` after normalization.
 See [Two-Slit Interference, University of Texas at Austin](https://farside.ph.utexas.edu/teaching/315/Waveshtml/node91.html).
 
-The teal scale shows intensity at every wavelength. It is a fixed display
-colour. The model samples 801 positions at 0.025 mm intervals. The graph
-shows every sample and the vertical screen displays the nearest sample per row. This model omits the diffraction envelope
-of finite apertures and the time evolution of individual detections.
+**Finite slits.** The [Fresnel approximation](https://www.mit.edu/~birge/fresnel/)
+keeps quadratic changes in path length. For aperture position u, source distance
+R and detector position x, the phase after removing a common term is
+
+```text
+φ(u, x) = (π / λ) [u² (1/R + 1/L) − 2xu/L]
+```
+
+All lengths are converted to millimetres. The code integrates the real and
+imaginary parts of the wave across the openings with composite Simpson's rule
+using 128 intervals per slit. Symmetry pairs opposite points and halves the
+number of detector positions computed. Squaring the magnitude of the mean
+amplitude gives the intensity. The tests compare this shortcut with a direct
+sum using 4,096 midpoints in each opening. They also check the far-field limit,
+where the single-slit diffraction envelope multiplies the ideal fringe pattern.
+
+The screen and graph use the same 801 samples, spaced 0.025 mm apart.
+Teal brightness represents relative intensity at every wavelength.
 
 ## Architecture and verification
 
 - [Math](slit/waves.py) implements complex amplitudes, addition and squared
-  magnitude using real components and elementary functions from `math`.
+  magnitude, plus the numerical integration for finite openings.
 - [Experiment](slit/experiment.py) validates integer inputs, handles units
   and computes the detector profile independently of the window.
 - [Presentation](slit/desktop.py) binds Tkinter events to the

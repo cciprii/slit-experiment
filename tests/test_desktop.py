@@ -26,7 +26,7 @@ class DesktopTests(unittest.TestCase):
 
     def test_pattern_and_plot_are_aligned(self):
         """Check that the plotted peaks and troughs align with the detector bands."""
-        image = render(Experiment(), probe=0)
+        image = render(Experiment(ideal=True), probe=0)
         self.assertEqual(image.size, (920, 426))
         for x, curve_y, green in ((460, 228, 235), (520, 316, 15), (580, 228, 235)):
             self.assertEqual(image.getpixel((x, 120))[1], green)
@@ -50,16 +50,16 @@ class InteractionTests(unittest.TestCase):
         self.scale = self.enterContext(patch("slit.desktop.tk.Scale", autospec=True))
         button = self.enterContext(patch("slit.desktop.tk.Button"))
         self.enterContext(patch("slit.desktop.ImageTk.PhotoImage", side_effect=keep_image))
-        self.sliders = [MagicMock() for _ in range(3)]
+        self.sliders = [MagicMock() for _ in range(5)]
         self.scale.side_effect = self.sliders
         for slider in self.sliders:
             slider.get.side_effect = partial(slider_value, slider)
         self.playback = MagicMock()
-        button.side_effect = [self.playback, MagicMock(), MagicMock()]
+        button.side_effect = [self.playback, MagicMock(), MagicMock(), MagicMock()]
         runpy.run_module("slit", run_name="__main__")
         self.window.mainloop.assert_called_once()
         self.events = dict(call.args for call in self.display.bind.call_args_list)
-        self.pause, self.change_view, self.restore = [
+        self.pause, self.change_view, self.restore, self.toggle_model = [
             call.kwargs["command"] for call in button.call_args_list
         ]
 
@@ -70,11 +70,11 @@ class InteractionTests(unittest.TestCase):
         configure(SimpleNamespace(widget=self.window, width=1920, height=1080))
         for slider in self.sliders:
             options = slider.configure.call_args.kwargs
-            self.assertEqual(options["font"][1], -27)
-            self.assertEqual(options["sliderlength"], 54)
-            self.assertEqual(options["width"], 27)
+            self.assertEqual(options["font"][1], -24)
+            self.assertEqual(options["sliderlength"], 48)
+            self.assertEqual(options["width"], 24)
             self.assertEqual(options["length"], 420)
-        self.assertEqual(self.playback.configure.call_args.kwargs["font"][1], -27)
+        self.assertEqual(self.playback.configure.call_args.kwargs["font"][1], -24)
         calls = self.playback.configure.call_count
         configure(SimpleNamespace(widget=self.window, width=1919, height=1080))
         self.assertEqual(self.playback.configure.call_count, calls)
@@ -118,6 +118,31 @@ class InteractionTests(unittest.TestCase):
         self.window.after.call_args.args[1]()
         self.assertEqual(self.display.image, render_waves(Experiment(), 0))
         self.window.after.assert_called_once()
+
+    def test_width_limit_and_model_switch(self):
+        """Keep openings distinct, retain the probe on comparison and reset the model."""
+        self.pause()
+        self.change_view()
+        self.events["<Button-1>"](SimpleNamespace(x=580, y=0))
+        separation, width = self.sliders[1], self.sliders[4]
+        width.set(140)
+        separation.set(100)
+        changed = separation.configure.call_args.kwargs["command"]
+        changed("100")
+        self.window.after.call_args.args[1]()
+        width.configure.assert_called_with(to=99)
+        expected = Experiment(separation_um=100, slit_width_um=99)
+        self.assertEqual(self.display.image, render(expected, 520))
+        self.toggle_model()
+        width.configure.assert_called_with(state="disabled")
+        self.assertEqual(self.display.image, render(Experiment(separation_um=100, ideal=True), 520))
+        self.toggle_model()
+        width.configure.assert_called_with(state="normal")
+        self.assertEqual(self.display.image, render(expected, 520))
+        self.toggle_model()
+        self.restore()
+        width.configure.assert_called_with(to=150)
+        self.assertEqual(self.display.image, render(Experiment()))
 
     def test_resize_both_views(self):
         """Keep phase, probe and timers intact through tall, wide and restored sizes."""
@@ -193,9 +218,10 @@ class InteractionTests(unittest.TestCase):
 
         self.events["<Button-1>"](SimpleNamespace(x=520, y=150))
         self.assertEqual(self.display.image, render(Experiment(), 460))
-        settings = [520, 260, 150]
+        settings = [520, 260, 150, 100, 65]
         for index, (slider, new_value, limits) in enumerate(zip(
-            self.sliders, (650, 200, 200), ((400, 700), (100, 500), (50, 250))
+            self.sliders, (650, 200, 200, 35, 125),
+            ((400, 700), (100, 500), (50, 250), (10, 250), (5, 150))
         )):
             options = self.scale.call_args_list[index].kwargs
             self.assertEqual((options["from_"], options["to"]), limits)

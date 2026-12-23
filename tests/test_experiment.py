@@ -10,9 +10,9 @@ from slit.experiment import Experiment
 class ExperimentTests(unittest.TestCase):
     """Check the detector profile against known physical predictions."""
 
-    def test_default_maxima_and_minima(self):
+    def test_ideal_maxima_and_minima(self):
         """Verify symmetry, fringe spacing and intensity at known positions."""
-        setup = Experiment()
+        setup = Experiment(ideal=True)
         self.assertAlmostEqual(setup.spacing_mm, 3)
         profile = setup.profile()
         self.assertEqual(len(profile), 801)
@@ -23,8 +23,8 @@ class ExperimentTests(unittest.TestCase):
     def test_fixed_probe_goes_from_dark_to_bright_when_distance_halves(self):
         """Confirm that halving screen distance moves a peak to the first minimum."""
         sample = 460  # +1.5 mm on the 20 mm detector
-        self.assertAlmostEqual(Experiment(distance_cm=150).profile()[sample], 0)
-        self.assertAlmostEqual(Experiment(distance_cm=75).profile()[sample], 1)
+        self.assertAlmostEqual(Experiment(distance_cm=150, ideal=True).profile()[sample], 0)
+        self.assertAlmostEqual(Experiment(distance_cm=75, ideal=True).profile()[sample], 1)
 
     def test_scaling_with_each_control(self):
         """Check the effect of each slider on the spacing between bright bands."""
@@ -36,7 +36,7 @@ class ExperimentTests(unittest.TestCase):
         """Compare every sample at the slider limits with an independent formula."""
         for nm, um, cm in product((400, 700), (100, 500), (50, 250)):
             with self.subTest(nm=nm, um=um, cm=cm):
-                profile = Experiment(nm, um, cm).profile()
+                profile = Experiment(nm, um, cm, ideal=True).profile()
                 for index, value in enumerate(profile):
                     x = (index - 400) * 0.000025
                     phase = math.pi * um * 1e-6 * x / (nm * 1e-9 * cm * 0.01)
@@ -47,9 +47,46 @@ class ExperimentTests(unittest.TestCase):
         """Reject out-of-range values and non-integers for every optical setting."""
         for field, low, high in (("wavelength_nm", 400, 700),
                                  ("separation_um", 100, 500),
-                                 ("distance_cm", 50, 250)):
+                                 ("distance_cm", 50, 250),
+                                 ("source_cm", 10, 250),
+                                 ("slit_width_um", 5, 150)):
             for bad in (low - 1, high + 1, "500", None, True, low + 0.5,
                         math.inf, math.nan, [], 10**400):
                 with self.subTest(field=field, bad=bad):
                     with self.assertRaises(ValueError):
                         Experiment(**{field: bad})
+
+    def test_openings_cannot_touch(self):
+        """Reject overlap and require a boolean comparison flag."""
+        for width in (100, 101):
+            with self.assertRaises(ValueError):
+                Experiment(separation_um=100, slit_width_um=width)
+        with self.assertRaises(ValueError):
+            Experiment(ideal=1)
+
+    def test_source_distance_affects_only_finite_openings(self):
+        """An axial source adds the same phase to both ideal openings."""
+        near = Experiment(source_cm=10)
+        far = Experiment(source_cm=250)
+        self.assertEqual(near.spacing_mm, far.spacing_mm)
+        self.assertLess(near.profile()[400], far.profile()[400] - 0.08)
+        self.assertEqual(Experiment(source_cm=10, ideal=True).profile(),
+                         Experiment(source_cm=250, ideal=True).profile())
+
+    def test_finite_width_measurements(self):
+        """Check the probe experiment and the disappearance of the second order."""
+        profile = Experiment().profile()
+        self.assertAlmostEqual(profile[520], 0.809, delta=0.001)
+        self.assertAlmostEqual(profile[640], 0.405, delta=0.001)
+        self.assertLess(Experiment(slit_width_um=130).profile()[640], 0.0001)
+        self.assertLess(profile[460], 0.001)
+        self.assertGreater(Experiment(distance_cm=75).profile()[460], 0.80)
+
+    def test_finite_limits(self):
+        """Verify mirror symmetry, sample count and bounds at the geometric extremes."""
+        for nm, sep, screen, source in product((400, 700), (100, 500), (50, 250), (10, 250)):
+            for width in (5, min(sep - 1, 150)):
+                values = Experiment(nm, sep, screen, source, width).profile()
+                self.assertEqual(len(values), 801)
+                self.assertEqual(values, values[::-1])
+                self.assertTrue(all(0 <= v <= 1 for v in values))

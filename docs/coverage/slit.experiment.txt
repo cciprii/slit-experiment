@@ -1,49 +1,73 @@
-    1: """Compute a normalized, small-angle interference pattern for two narrow slits."""
+    1: """Model a symmetric optical bench with a centred, coherent point source."""
 
     1: from dataclasses import dataclass
+    1: from functools import lru_cache
     1: from math import tau
 
-    1: from .waves import Amplitude
+    1: from .waves import Amplitude, fresnel_profile
 
-       # Each range is shared by the validation rules and the corresponding slider.
     1: WAVELENGTH_NM = (400, 700)
     1: SEPARATION_UM = (100, 500)
     1: DISTANCE_CM = (50, 250)
+    1: SOURCE_CM = (10, 250)
+    1: SLIT_WIDTH_UM = (5, 150)
     1: HALF_SCREEN_MM = 10
     1: SAMPLES_PER_MM = 40
 
 
+    1: def width_limit(separation_um: int) -> int:
+           """Keep at least one micrometre of barrier between the two openings."""
+  215:     return min(SLIT_WIDTH_UM[1], separation_um - 1)
+
+
     3: @dataclass(frozen=True)
     2: class Experiment:
-    1:     """An optical setup with integer slider values in the indicated units."""
+    1:     """Optical settings in slider units, with an optional ideal point-slit comparison."""
 
     1:     wavelength_nm: int = 520
     1:     separation_um: int = 260
     1:     distance_cm: int = 150
+    1:     source_cm: int = 100
+    1:     slit_width_um: int = 65
+    1:     ideal: bool = False
 
     1:     def __post_init__(self) -> None:
-               """Reject invalid inputs, including booleans and non-finite numbers."""
-  448:         for value, (low, high), name in (
-  127:             (self.wavelength_nm, WAVELENGTH_NM, "Wavelength (nm)"),
-  127:             (self.separation_um, SEPARATION_UM, "Slit separation (µm)"),
-  127:             (self.distance_cm, DISTANCE_CM, "Screen distance (cm)"),
+               """Reject invalid dimensions, overlapping openings and invalid model choices."""
+ 1188:         for value, (low, high), name in (
+  223:             (self.wavelength_nm, WAVELENGTH_NM, "Wavelength (nm)"),
+  223:             (self.separation_um, SEPARATION_UM, "Slit separation (µm)"),
+  223:             (self.distance_cm, DISTANCE_CM, "Screen distance (cm)"),
+  223:             (self.source_cm, SOURCE_CM, "Source distance (cm)"),
+  223:             (self.slit_width_um, SLIT_WIDTH_UM, "Slit width (µm)"),
                ):
-  351:             if type(value) is not int or not low <= value <= high:
-   30:                 raise ValueError(f"{name} must be an integer from {low} to {high}.")
+ 1015:             if type(value) is not int or not low <= value <= high:
+   50:                 raise ValueError(f"{name} must be an integer from {low} to {high}.")
+  173:         if self.slit_width_um > width_limit(self.separation_um):
+    2:             raise ValueError("Slit width must be less than centre separation.")
+  171:         if type(self.ideal) is not bool:
+    1:             raise ValueError("The ideal model flag must be a boolean.")
 
     2:     @property
     2:     def spacing_mm(self) -> float:
-               """Return the distance between adjacent maxima, λL/d in millimetres."""
-47303:         return self.wavelength_nm * self.distance_cm / (100 * self.separation_um)
+               """Return the nominal small-angle fringe period λL/d in millimetres."""
+12087:         return self.wavelength_nm * self.distance_cm / (100 * self.separation_um)
 
-    1:     def profile(self) -> list[float]:
-               """Sample relative intensity left to right, including both detector edges."""
-   59:         radius = HALF_SCREEN_MM * SAMPLES_PER_MM
-   59:         first = Amplitude.unit(0)
-   59:         values = []
-47318:         for index in range(-radius, radius + 1):
-47259:             x_mm = index / SAMPLES_PER_MM
-47259:             second = Amplitude.unit(tau * x_mm / self.spacing_mm)
-                   # Equal waves in phase have amplitude 2 and intensity 4.
-47259:             values.append((first + second).intensity() / 4)
-   59:         return values
+    2:     @lru_cache(maxsize=8)
+    2:     def profile(self) -> tuple[float, ...]:
+               """Sample both detector edges and reuse the result while only the probe moves."""
+   75:         radius = HALF_SCREEN_MM * SAMPLES_PER_MM
+   75:         if not self.ideal:
+  120:             return fresnel_profile(
+   60:                 self.wavelength_nm * 1e-6, self.separation_um * 1e-3,
+   60:                 self.slit_width_um * 1e-3, self.source_cm * 10,
+   60:                 self.distance_cm * 10, 1 / SAMPLES_PER_MM, radius,
+                   )
+
+               # A centred source contributes the same phase to both point openings.
+   15:         first = Amplitude.unit(0)
+   15:         values = []
+12030:         for index in range(-radius, radius + 1):
+12015:             x_mm = index / SAMPLES_PER_MM
+12015:             second = Amplitude.unit(tau * x_mm / self.spacing_mm)
+12015:             values.append((first + second).intensity() / 4)
+   15:         return tuple(values)

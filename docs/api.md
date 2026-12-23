@@ -18,6 +18,18 @@ Draw slowed, schematic wavefronts beside a quantitative detector.
 
 Map a vertical pointer position to a detector sample, positive upwards.
 
+### `bench_positions(setup: Experiment) -> tuple[int, int]`
+
+Place source and screen independently, measured from the fixed barrier.
+
+### `plate_geometry(setup: Experiment) -> tuple[int, int]`
+
+Magnify the transverse slit spacing and width, returning half-sizes in pixels.
+
+### `_ruler(draw: ImageDraw.ImageDraw, setup: Experiment) -> None`
+
+Mark each 25 cm along the bench and label the two active distances.
+
 ### `_apparatus(setup: Experiment, probe: int) -> Image.Image`
 
 Cache stationary labels, detector colours and probe for the current setup.
@@ -53,6 +65,10 @@ Interactive desktop controls for the double-slit experiment.
 ### `main() -> None`
 
 Open the desktop window and update the pattern as sliders move.
+
+### `settings() -> Experiment`
+
+Read a valid geometry, narrowing the width range if the slits approach.
 
 ### `fit_controls(event: tk.Event) -> None`
 
@@ -94,6 +110,14 @@ Pause or resume the moving crests without changing their phase.
 
 Switch between the wave diagram and graph while retaining the probe.
 
+### `select_model(use_ideal: bool) -> None`
+
+Retain the chosen physical width while comparing with point openings.
+
+### `toggle_model() -> None`
+
+Switch models at the current probe and phase without disturbing playback.
+
 ### `measure(event: tk.Event) -> None`
 
 Pin the probe at the nearest sample, clamping drags to the screen.
@@ -110,7 +134,7 @@ Draw the detector and its aligned intensity trace without a GUI session.
 
 Map a normalized intensity to the shared teal display scale.
 
-### `readout(probe: int, profile: list[float]) -> str`
+### `readout(probe: int, profile: tuple[float, ...]) -> str`
 
 Format the position and relative intensity of a detector sample.
 
@@ -120,23 +144,27 @@ Plot the pattern and mark a zero-based detector sample in amber.
 
 ## [slit/experiment.py](../slit/experiment.py)
 
-Compute a normalized, small-angle interference pattern for two narrow slits.
+Model a symmetric optical bench with a centred, coherent point source.
+
+### `width_limit(separation_um: int) -> int`
+
+Keep at least one micrometre of barrier between the two openings.
 
 ### `Experiment`
 
-An optical setup with integer slider values in the indicated units.
+Optical settings in slider units, with an optional ideal point-slit comparison.
 
 ### `__post_init__(self) -> None`
 
-Reject invalid inputs, including booleans and non-finite numbers.
+Reject invalid dimensions, overlapping openings and invalid model choices.
 
 ### `spacing_mm(self) -> float`
 
-Return the distance between adjacent maxima, λL/d in millimetres.
+Return the nominal small-angle fringe period λL/d in millimetres.
 
-### `profile(self) -> list[float]`
+### `profile(self) -> tuple[float, ...]`
 
-Sample relative intensity left to right, including both detector edges.
+Sample both detector edges and reuse the result while only the probe moves.
 
 ## [slit/viewport.py](../slit/viewport.py)
 
@@ -165,6 +193,15 @@ Small complex-amplitude toolkit for coherent waves.
 ### `Amplitude`
 
 A complex wave amplitude given by its real and imaginary components.
+
+### `fresnel_profile(wavelength: float, separation: float, width: float, source: float, screen: float, step: float, radius: int) -> tuple[float, ...]`
+
+Integrate a centred slit pair in millimetres and return 2*radius+1 intensities.
+
+The first six arguments are positive lengths in mm. Each opening is narrower
+than the centre separation. The phase at aperture coordinate u is
+pi/λ * ((1/source + 1/screen)*u² - 2*x*u/screen), up to a common term.
+Symmetric points ±u share the quadratic term and combine into a cosine.
 
 ### `__post_init__(self) -> None`
 

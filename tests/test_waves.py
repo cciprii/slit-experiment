@@ -3,7 +3,7 @@
 import math
 import unittest
 
-from slit.waves import Amplitude
+from slit.waves import Amplitude, fresnel_profile
 
 
 class AmplitudeTests(unittest.TestCase):
@@ -36,3 +36,45 @@ class AmplitudeTests(unittest.TestCase):
                 Amplitude(0, value)
             with self.assertRaises(ValueError):
                 Amplitude.unit(value)
+
+
+class DiffractionTests(unittest.TestCase):
+    """Check aperture integration without the experiment or interface layers."""
+
+    def test_fraunhofer_limit(self):
+        """Recover the cosine fringe and sinc envelope as curvature tends to zero."""
+        wavelength, screen = 0.0005, 1e9
+        step = wavelength * screen / 0.2
+        profile = fresnel_profile(wavelength, 0.2, 0.1, 1e9, screen, step, 2)
+        self.assertAlmostEqual(profile[2], 1)
+        self.assertAlmostEqual(profile[3], 4 / math.pi**2, places=7)
+        self.assertAlmostEqual(profile[4], 0)
+
+    def test_independent_midpoint_integral(self):
+        """Sum both openings explicitly using 4096 midpoints per aperture in SI units."""
+        for nm, sep, width, source, screen in ((520, 260, 65, 100, 150),
+                                               (400, 500, 150, 10, 50)):
+            profile = fresnel_profile(nm * 1e-6, sep / 1000, width / 1000,
+                                      source * 10, screen * 10, 0.025, 400)
+            for index in (0, 60, 120, 400):
+                x = index * 0.000025
+                real = imag = 0
+                count = 4096
+                for sign in (-1, 1):
+                    for i in range(count):
+                        u = (sign * sep / 2 + width * ((i + 0.5) / count - 0.5)) * 1e-6
+                        excess = u**2 / (2 * source / 100) + (u - x)**2 / (2 * screen / 100)
+                        phase = math.tau * excess / (nm * 1e-9)
+                        real += math.cos(phase)
+                        imag += math.sin(phase)
+                reference = (real**2 + imag**2) / (2 * count)**2
+                self.assertAlmostEqual(profile[400 + index], reference, delta=2e-6)
+
+    def test_invalid_quadrature_inputs(self):
+        """Reject invalid length arguments, overlapping apertures and sample radii."""
+        for value in (0, -1, math.nan, math.inf, 0.2, 0.3):
+            with self.assertRaises(ValueError):
+                fresnel_profile(0.0005, 0.2, value, 100, 500, 0.025, 1)
+        for radius in (-1, True, 1.5):
+            with self.assertRaises(ValueError):
+                fresnel_profile(0.0005, 0.2, 0.1, 100, 500, 0.025, radius)
