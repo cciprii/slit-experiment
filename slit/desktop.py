@@ -8,7 +8,10 @@ from PIL import Image, ImageTk
 from .animation import probe_at, render_waves
 from .controls import control_size, resize_controls, select_value
 from .detector import BACKGROUND, FRAME_SIZE, LEFT, TEXT, WIDTH, render
-from .experiment import DISTANCE_CM, SEPARATION_UM, WAVELENGTH_NM, Experiment
+from .experiment import (
+    DISTANCE_CM, SEPARATION_UM, SLIT_WIDTH_UM, SOURCE_CM, WAVELENGTH_NM,
+    Experiment, width_limit,
+)
 from .viewport import Viewport
 
 
@@ -17,7 +20,7 @@ def main() -> None:
     root = tk.Tk()
     root.title("Double slit | 2D experiment")
     root.configure(bg=BACKGROUND)
-    root.minsize(720, 480)
+    root.minsize(720, 540)
     root.rowconfigure(0, weight=1)
     for column in range(3):
         root.columnconfigure(column, weight=1, uniform="controls")
@@ -32,6 +35,7 @@ def main() -> None:
     probe = WIDTH // 2
     show_waves = True
     playing = True
+    ideal = False
     seconds = 0.0
     previous = monotonic()
     timer = None
@@ -39,16 +43,32 @@ def main() -> None:
     controls = (
         ("Wavelength (nm)", WAVELENGTH_NM, defaults.wavelength_nm),
         ("Slit separation (µm)", SEPARATION_UM, defaults.separation_um),
-        ("Screen distance (cm)", DISTANCE_CM, defaults.distance_cm),
+        ("Slits to screen (cm)", DISTANCE_CM, defaults.distance_cm),
+        ("Source to slits (cm)", SOURCE_CM, defaults.source_cm),
+        ("Slit width (µm)", SLIT_WIDTH_UM, defaults.slit_width_um),
     )
-    for column, (name, limits, _) in enumerate(controls):
+    for index, (name, limits, _) in enumerate(controls):
         slider = tk.Scale(root, from_=limits[0], to=limits[1], label=name,
                           orient="horizontal", resolution=1,
                           bg=BACKGROUND, fg=TEXT, troughcolor="#334455",
                           activebackground="#319f98", highlightthickness=0)
-        slider.grid(row=1, column=column)
+        slider.grid(row=1 + index // 3, column=index % 3)
         slider.bind("<Button-1>", select_value)
         sliders.append(slider)
+
+    wavelength, separation, distance, source, width = sliders
+    current_limit = SLIT_WIDTH_UM[1]
+
+    def settings() -> Experiment:
+        """Read a valid geometry, narrowing the width range if the slits approach."""
+        nonlocal current_limit
+        spacing = separation.get()
+        limit = width_limit(spacing)
+        if limit != current_limit:
+            current_limit = limit
+            width.configure(to=limit)
+        return Experiment(wavelength.get(), spacing, distance.get(), source.get(),
+                          min(width.get(), limit), ideal)
 
     def fit_controls(event: tk.Event) -> None:
         """React only to changes in the window size, not child widget geometry."""
@@ -82,7 +102,7 @@ def main() -> None:
     def update() -> None:
         """Render the selected view at its original resolution before scaling."""
         nonlocal frame
-        setup = Experiment(*(slider.get() for slider in sliders))
+        setup = settings()
         frame = render_waves(setup, seconds, probe) if show_waves else render(setup, probe)
         paint()
 
@@ -133,6 +153,18 @@ def main() -> None:
         show_waves = not show_waves
         refresh_playback()
 
+    def select_model(use_ideal: bool) -> None:
+        """Retain the chosen physical width while comparing with point openings."""
+        nonlocal ideal
+        ideal = use_ideal
+        model.configure(text="Use finite slits" if ideal else "Use ideal slits")
+        width.configure(state="disabled" if ideal else "normal")
+
+    def toggle_model() -> None:
+        """Switch models at the current probe and phase without disturbing playback."""
+        select_model(not ideal)
+        update()
+
     def measure(event: tk.Event) -> None:
         """Pin the probe at the nearest sample, clamping drags to the screen."""
         nonlocal probe
@@ -143,6 +175,7 @@ def main() -> None:
     def reset() -> None:
         """Restore the optical defaults and move the probe to the centre."""
         nonlocal probe, seconds
+        select_model(False)
         probe = WIDTH // 2
         seconds = 0.0
         for slider, (_, _, initial) in zip(sliders, controls):
@@ -157,9 +190,11 @@ def main() -> None:
     playback = tk.Button(root, command=toggle_playback, **style)
     switch = tk.Button(root, command=toggle_view, **style)
     reset_button = tk.Button(root, text="Reset experiment", command=reset, **style)
-    buttons = (playback, switch, reset_button)
-    for column, button in enumerate(buttons):
-        button.grid(row=2, column=column)
+    model = tk.Button(root, command=toggle_model, **style)
+    model.grid(row=2, column=2)
+    for column, button in enumerate((playback, switch, reset_button)):
+        button.grid(row=3, column=column)
+    buttons = (playback, switch, reset_button, model)
     size = 14
     resize_controls(sliders, buttons, size)
     root.bind("<Configure>", fit_controls)

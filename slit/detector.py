@@ -18,7 +18,7 @@ def intensity_color(intensity: float) -> tuple[int, int, int]:
             26 + round(194 * intensity))
 
 
-def readout(probe: int, profile: list[float]) -> str:
+def readout(probe: int, profile: tuple[float, ...]) -> str:
     """Format the position and relative intensity of a detector sample."""
     mm = probe / SAMPLES_PER_MM - HALF_SCREEN_MM
     return f"Probe   {mm:+.3f} mm       Relative intensity   {profile[probe]:.1%}"
@@ -33,7 +33,8 @@ def render(setup: Experiment, probe: int = WIDTH // 2) -> Image.Image:
     label = ImageFont.load_default(size=15)
     title = ImageFont.load_default(size=22)
     draw.text((LEFT, 22), "Double slit   /   Wave intensity", TEXT, font=title)
-    draw.text((LEFT + WIDTH, 26), f"Fringe spacing   {setup.spacing_mm:.3f} mm",
+    model = "Ideal slits" if setup.ideal else f"Fresnel   /   {setup.slit_width_um} microns wide"
+    draw.text((LEFT + WIDTH, 26), f"{model}      Nominal period   {setup.spacing_mm:.3f} mm",
               "#74ebdc", font=label, anchor="ra")
     curve = []
     profile = setup.profile()

@@ -7,7 +7,7 @@ from .detector import FRAME_SIZE
 
 def control_size(width: int, height: int) -> int:
     """Choose a readable pixel font size from the whole window, including controls."""
-    scale = min(width / FRAME_SIZE[0], height / (FRAME_SIZE[1] + 140))
+    scale = min(width / FRAME_SIZE[0], height / (FRAME_SIZE[1] + 210))
     return max(12, min(32, round(14 * scale)))
 
 
