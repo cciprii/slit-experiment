@@ -88,3 +88,4 @@ if __name__ == "__main__":
     render(setup).save(DOCS / "detector.png")
     render(Experiment(), 460).save(DOCS / "dark.png")
     render(Experiment(distance_cm=75), 460).save(DOCS / "bright.png")
+    render(Experiment(distance_cm=75, ideal=True), 460).save(DOCS / "ideal.png")
