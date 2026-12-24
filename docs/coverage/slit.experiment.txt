@@ -17,7 +17,7 @@
 
     1: def width_limit(separation_um: int) -> int:
            """Keep at least one micrometre of barrier between the two openings."""
-  215:     return min(SLIT_WIDTH_UM[1], separation_um - 1)
+  287:     return min(SLIT_WIDTH_UM[1], separation_um - 1)
 
 
     3: @dataclass(frozen=True)
@@ -30,44 +30,68 @@
     1:     source_cm: int = 100
     1:     slit_width_um: int = 65
     1:     ideal: bool = False
+    1:     upper_open: bool = True
+    1:     lower_open: bool = True
 
     1:     def __post_init__(self) -> None:
                """Reject invalid dimensions, overlapping openings and invalid model choices."""
- 1188:         for value, (low, high), name in (
-  223:             (self.wavelength_nm, WAVELENGTH_NM, "Wavelength (nm)"),
-  223:             (self.separation_um, SEPARATION_UM, "Slit separation (µm)"),
-  223:             (self.distance_cm, DISTANCE_CM, "Screen distance (cm)"),
-  223:             (self.source_cm, SOURCE_CM, "Source distance (cm)"),
-  223:             (self.slit_width_um, SLIT_WIDTH_UM, "Slit width (µm)"),
+ 1536:         for value, (low, high), name in (
+  281:             (self.wavelength_nm, WAVELENGTH_NM, "Wavelength (nm)"),
+  281:             (self.separation_um, SEPARATION_UM, "Slit separation (µm)"),
+  281:             (self.distance_cm, DISTANCE_CM, "Screen distance (cm)"),
+  281:             (self.source_cm, SOURCE_CM, "Source distance (cm)"),
+  281:             (self.slit_width_um, SLIT_WIDTH_UM, "Slit width (µm)"),
                ):
- 1015:             if type(value) is not int or not low <= value <= high:
+ 1305:             if type(value) is not int or not low <= value <= high:
    50:                 raise ValueError(f"{name} must be an integer from {low} to {high}.")
-  173:         if self.slit_width_um > width_limit(self.separation_um):
+  231:         if self.slit_width_um > width_limit(self.separation_um):
     2:             raise ValueError("Slit width must be less than centre separation.")
-  171:         if type(self.ideal) is not bool:
+  229:         if type(self.ideal) is not bool:
     1:             raise ValueError("The ideal model flag must be a boolean.")
+  228:         if type(self.upper_open) is not bool or type(self.lower_open) is not bool:
+   10:             raise ValueError("Each slit must be either open or closed.")
+
+    2:     @property
+    2:     def slit_status(self) -> str:
+               """Name the open paths consistently in the diagram and intensity graph."""
+   91:         if self.upper_open and self.lower_open:
+   71:             return "Double slit"
+   20:         if self.upper_open:
+    6:             return "Upper slit only"
+   14:         if self.lower_open:
+    9:             return "Lower slit only"
+    5:         return "Both slits closed"
 
     2:     @property
     2:     def spacing_mm(self) -> float:
                """Return the nominal small-angle fringe period λL/d in millimetres."""
-12087:         return self.wavelength_nm * self.distance_cm / (100 * self.separation_um)
+12893:         return self.wavelength_nm * self.distance_cm / (100 * self.separation_um)
 
     2:     @lru_cache(maxsize=8)
     2:     def profile(self) -> tuple[float, ...]:
-               """Sample both detector edges and reuse the result while only the probe moves."""
-   75:         radius = HALF_SCREEN_MM * SAMPLES_PER_MM
-   75:         if not self.ideal:
-  120:             return fresnel_profile(
-   60:                 self.wavelength_nm * 1e-6, self.separation_um * 1e-3,
-   60:                 self.slit_width_um * 1e-3, self.source_cm * 10,
-   60:                 self.distance_cm * 10, 1 / SAMPLES_PER_MM, radius,
+               """Keep both-open normalization for every shutter state, including darkness."""
+   92:         radius = HALF_SCREEN_MM * SAMPLES_PER_MM
+   92:         if not (self.upper_open or self.lower_open):
+    5:             return (0.0,) * (2 * radius + 1)
+   87:         single = self.upper_open != self.lower_open
+   87:         if not self.ideal:
+  132:             values = fresnel_profile(
+   66:                 self.wavelength_nm * 1e-6, self.separation_um * 1e-3,
+   66:                 self.slit_width_um * 1e-3, self.source_cm * 10,
+   66:                 self.distance_cm * 10, 1 / SAMPLES_PER_MM, radius,
+   66:                 upper_only=single,
                    )
+                   # The centred source makes the lower opening a mirror of the upper.
+   66:             return values if self.upper_open else values[::-1]
+
+   21:         if single:
+    5:             return (0.25,) * (2 * radius + 1)
 
                # A centred source contributes the same phase to both point openings.
-   15:         first = Amplitude.unit(0)
-   15:         values = []
-12030:         for index in range(-radius, radius + 1):
-12015:             x_mm = index / SAMPLES_PER_MM
-12015:             second = Amplitude.unit(tau * x_mm / self.spacing_mm)
-12015:             values.append((first + second).intensity() / 4)
-   15:         return tuple(values)
+   16:         first = Amplitude.unit(0)
+   16:         values = []
+12832:         for index in range(-radius, radius + 1):
+12816:             x_mm = index / SAMPLES_PER_MM
+12816:             second = Amplitude.unit(tau * x_mm / self.spacing_mm)
+12816:             values.append((first + second).intensity() / 4)
+   16:         return tuple(values)

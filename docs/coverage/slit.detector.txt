@@ -1,5 +1,7 @@
     1: """Draw the detector and its aligned intensity trace without a GUI session."""
 
+    1: from dataclasses import replace
+
     1: from PIL import Image, ImageDraw, ImageFont
 
     1: from .experiment import Experiment, HALF_SCREEN_MM, SAMPLES_PER_MM
@@ -14,50 +16,59 @@
 
     1: def intensity_color(intensity: float) -> tuple[int, int, int]:
            """Map a normalized intensity to the shared teal display scale."""
-77716:     return (8 + round(106 * intensity), 15 + round(220 * intensity),
-38858:             26 + round(194 * intensity))
+105288:     return (8 + round(106 * intensity), 15 + round(220 * intensity),
+52644:             26 + round(194 * intensity))
 
 
     1: def readout(probe: int, profile: tuple[float, ...]) -> str:
            """Format the position and relative intensity of a detector sample."""
-   66:     mm = probe / SAMPLES_PER_MM - HALF_SCREEN_MM
-   66:     return f"Probe   {mm:+.3f} mm       Relative intensity   {profile[probe]:.1%}"
+   91:     mm = probe / SAMPLES_PER_MM - HALF_SCREEN_MM
+   91:     return f"Probe   {mm:+.3f} mm       Relative intensity   {profile[probe]:.1%}"
 
 
     1: def render(setup: Experiment, probe: int = WIDTH // 2) -> Image.Image:
            """Plot the pattern and mark a zero-based detector sample in amber."""
-   44:     if type(probe) is not int or not 0 <= probe <= WIDTH:
+   57:     if type(probe) is not int or not 0 <= probe <= WIDTH:
     5:         raise ValueError("Choose a sample on the detector.")
-   39:     image = Image.new("RGB", FRAME_SIZE, BACKGROUND)
-   39:     draw = ImageDraw.Draw(image)
-   39:     label = ImageFont.load_default(size=15)
-   39:     title = ImageFont.load_default(size=22)
-   39:     draw.text((LEFT, 22), "Double slit   /   Wave intensity", TEXT, font=title)
-   39:     model = "Ideal slits" if setup.ideal else f"Fresnel   /   {setup.slit_width_um} microns wide"
-   78:     draw.text((LEFT + WIDTH, 26), f"{model}      Nominal period   {setup.spacing_mm:.3f} mm",
-   39:               "#74ebdc", font=label, anchor="ra")
-   39:     curve = []
-   39:     profile = setup.profile()
-31278:     for offset, intensity in enumerate(profile):
-31239:         x = LEFT + offset
-31239:         draw.line((x, 69, x, 196), intensity_color(intensity))
-31239:         curve.append((x, 316 - round(88 * intensity)))
+   52:     image = Image.new("RGB", FRAME_SIZE, BACKGROUND)
+   52:     draw = ImageDraw.Draw(image)
+   52:     label = ImageFont.load_default(size=15)
+   52:     title = ImageFont.load_default(size=22)
+   52:     draw.text((LEFT, 22), f"{setup.slit_status}   /   Wave intensity", TEXT, font=title)
+   52:     model = "Ideal slits" if setup.ideal else f"Fresnel   /   {setup.slit_width_um} microns wide"
+   52:     if setup.upper_open and setup.lower_open:
+   41:         model += f"      Nominal period   {setup.spacing_mm:.3f} mm"
+   52:     draw.text((LEFT + WIDTH, 26), model, "#74ebdc", font=label, anchor="ra")
+   52:     curve = []
+   52:     profile = setup.profile()
+41704:     for offset, intensity in enumerate(profile):
+41652:         x = LEFT + offset
+41652:         draw.line((x, 69, x, 196), intensity_color(intensity))
+41652:         curve.append((x, 316 - round(88 * intensity)))
 
-  156:     for level, y in (("1", 228), ("0.5", 272), ("0", 316)):
-  117:         draw.text((LEFT - 12, y), level, MUTED, font=label, anchor="rm")
-  117:         draw.line((LEFT, y, LEFT + WIDTH, y), "#344457")
-  468:     for mm in range(-HALF_SCREEN_MM, HALF_SCREEN_MM + 1, 2):
-  429:         x = LEFT + (HALF_SCREEN_MM + mm) * SAMPLES_PER_MM
-  429:         draw.line((x, 222, x, 322), "#566b7f" if mm == 0 else "#273747")
-  429:         draw.text((x, 335), str(mm), MUTED, font=label, anchor="mm")
-   39:     draw.line(curve, "#74ebdc", width=2)
-   78:     draw.text((LEFT + WIDTH // 2, 362), "Detector position (mm)", TEXT,
-   39:               font=label, anchor="mm")
-   39:     x, y = curve[probe]
-   39:     amber = "#ffca70"
-   39:     draw.polygon([(x - 5, 60), (x + 5, 60), (x, 67)], fill=amber)
-   39:     draw.line((x, 198, x, 320), amber)
-   39:     draw.ellipse((x - 5, y - 5, x + 5, y + 5), fill=BACKGROUND, outline=amber, width=2)
-   39:     draw.text((LEFT, 394), readout(probe, profile), amber, font=label)
-   39:     draw.text((LEFT + WIDTH, 394), "Click or drag to measure", MUTED, font=label, anchor="ra")
-   39:     return image
+  208:     for level, y in (("1", 228), ("0.5", 272), ("0", 316)):
+  156:         draw.text((LEFT - 12, y), level, MUTED, font=label, anchor="rm")
+  156:         draw.line((LEFT, y, LEFT + WIDTH, y), "#344457")
+  624:     for mm in range(-HALF_SCREEN_MM, HALF_SCREEN_MM + 1, 2):
+  572:         x = LEFT + (HALF_SCREEN_MM + mm) * SAMPLES_PER_MM
+  572:         draw.line((x, 222, x, 322), "#566b7f" if mm == 0 else "#273747")
+  572:         draw.text((x, 335), str(mm), MUTED, font=label, anchor="mm")
+   52:     if setup.upper_open != setup.lower_open:
+    8:         reference = replace(setup, upper_open=True, lower_open=True).profile()
+ 6416:         points = [(LEFT + i, 316 - round(88 * v)) for i, v in enumerate(reference)]
+  720:         for i in range(0, WIDTH, 9):
+  712:             draw.line(points[i:i + 6], "#a1a5d6", width=1)
+    8:         legend_x = LEFT if probe > WIDTH // 2 else LEFT + WIDTH
+   16:         draw.text((legend_x, 206), "Dashed curve = both open", "#a1a5d6",
+    8:                   font=label, anchor="la" if legend_x == LEFT else "ra")
+   52:     draw.line(curve, "#74ebdc", width=2)
+  104:     draw.text((LEFT + WIDTH // 2, 362), "Detector position (mm)", TEXT,
+   52:               font=label, anchor="mm")
+   52:     x, y = curve[probe]
+   52:     amber = "#ffca70"
+   52:     draw.polygon([(x - 5, 60), (x + 5, 60), (x, 67)], fill=amber)
+   52:     draw.line((x, 198, x, 320), amber)
+   52:     draw.ellipse((x - 5, y - 5, x + 5, y + 5), fill=BACKGROUND, outline=amber, width=2)
+   52:     draw.text((LEFT, 394), readout(probe, profile), amber, font=label)
+   52:     draw.text((LEFT + WIDTH, 394), "Click or drag to measure", MUTED, font=label, anchor="ra")
+   52:     return image

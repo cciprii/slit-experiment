@@ -88,3 +88,26 @@ class WavefrontTests(unittest.TestCase):
         self.assertLess(plate_geometry(Experiment(ideal=True))[1], width)
         narrow_gap, wide_slit = plate_geometry(Experiment(separation_um=100, slit_width_um=99))
         self.assertLess(wide_slit, narrow_gap)
+
+    def test_blocked_openings_stop_transmitted_waves(self):
+        """The closed barrier stops transmitted waves while incident waves continue."""
+        setup = Experiment(upper_open=False, lower_open=False)
+        source, screen = bench_positions(setup)
+        first = render_waves(setup, 0)
+        later = render_waves(setup, 0.125)
+        incoming = (source, TOP, PLATE_X - 7, BOTTOM)
+        outgoing = (PLATE_X + 8, TOP, screen - 6, BOTTOM)
+        self.assertNotEqual(first.crop(incoming), later.crop(incoming))
+        self.assertEqual(len(first.crop(outgoing).getcolors()), 1)
+        self.assertEqual(first.crop(outgoing), later.crop(outgoing))
+        self.assertEqual(first.getpixel((screen + 40, 100)), intensity_color(0))
+
+    def test_shutter_positions(self):
+        """Draw the shutter over exactly the blocked opening in either slit model."""
+        for ideal, upper_open in product((True, False), repeat=2):
+            setup = Experiment(ideal=ideal, upper_open=upper_open, lower_open=not upper_open)
+            gap, _ = plate_geometry(setup)
+            frame = render_waves(setup, 0.1)
+            shutter = (255, 153, 109)
+            self.assertEqual(frame.getpixel((PLATE_X, CENTRE - gap)) == shutter, not upper_open)
+            self.assertEqual(frame.getpixel((PLATE_X, CENTRE + gap)) == shutter, upper_open)

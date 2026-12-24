@@ -1,5 +1,7 @@
 """Draw the detector and its aligned intensity trace without a GUI session."""
 
+from dataclasses import replace
+
 from PIL import Image, ImageDraw, ImageFont
 
 from .experiment import Experiment, HALF_SCREEN_MM, SAMPLES_PER_MM
@@ -32,10 +34,11 @@ def render(setup: Experiment, probe: int = WIDTH // 2) -> Image.Image:
     draw = ImageDraw.Draw(image)
     label = ImageFont.load_default(size=15)
     title = ImageFont.load_default(size=22)
-    draw.text((LEFT, 22), "Double slit   /   Wave intensity", TEXT, font=title)
+    draw.text((LEFT, 22), f"{setup.slit_status}   /   Wave intensity", TEXT, font=title)
     model = "Ideal slits" if setup.ideal else f"Fresnel   /   {setup.slit_width_um} microns wide"
-    draw.text((LEFT + WIDTH, 26), f"{model}      Nominal period   {setup.spacing_mm:.3f} mm",
-              "#74ebdc", font=label, anchor="ra")
+    if setup.upper_open and setup.lower_open:
+        model += f"      Nominal period   {setup.spacing_mm:.3f} mm"
+    draw.text((LEFT + WIDTH, 26), model, "#74ebdc", font=label, anchor="ra")
     curve = []
     profile = setup.profile()
     for offset, intensity in enumerate(profile):
@@ -50,6 +53,14 @@ def render(setup: Experiment, probe: int = WIDTH // 2) -> Image.Image:
         x = LEFT + (HALF_SCREEN_MM + mm) * SAMPLES_PER_MM
         draw.line((x, 222, x, 322), "#566b7f" if mm == 0 else "#273747")
         draw.text((x, 335), str(mm), MUTED, font=label, anchor="mm")
+    if setup.upper_open != setup.lower_open:
+        reference = replace(setup, upper_open=True, lower_open=True).profile()
+        points = [(LEFT + i, 316 - round(88 * v)) for i, v in enumerate(reference)]
+        for i in range(0, WIDTH, 9):
+            draw.line(points[i:i + 6], "#a1a5d6", width=1)
+        legend_x = LEFT if probe > WIDTH // 2 else LEFT + WIDTH
+        draw.text((legend_x, 206), "Dashed curve = both open", "#a1a5d6",
+                  font=label, anchor="la" if legend_x == LEFT else "ra")
     draw.line(curve, "#74ebdc", width=2)
     draw.text((LEFT + WIDTH // 2, 362), "Detector position (mm)", TEXT,
               font=label, anchor="mm")

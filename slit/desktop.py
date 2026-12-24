@@ -36,6 +36,7 @@ def main() -> None:
     show_waves = True
     playing = True
     ideal = False
+    upper_open = lower_open = True
     seconds = 0.0
     previous = monotonic()
     timer = None
@@ -68,7 +69,7 @@ def main() -> None:
             current_limit = limit
             width.configure(to=limit)
         return Experiment(wavelength.get(), spacing, distance.get(), source.get(),
-                          min(width.get(), limit), ideal)
+                          min(width.get(), limit), ideal, upper_open, lower_open)
 
     def fit_controls(event: tk.Event) -> None:
         """React only to changes in the window size, not child widget geometry."""
@@ -165,6 +166,25 @@ def main() -> None:
         select_model(not ideal)
         update()
 
+    def set_shutters(upper: bool, lower: bool) -> None:
+        """Synchronize both shutters and show the next action on each button."""
+        nonlocal upper_open, lower_open
+        upper_open, lower_open = upper, lower
+        for button, name, opened in ((upper_button, "upper", upper),
+                                     (lower_button, "lower", lower)):
+            action = "Close" if opened else "Open"
+            button.configure(text=f"{action} {name} slit", bg="#234456" if opened else "#724432")
+
+    def toggle_upper() -> None:
+        """Change only the upper opening while keeping the probe and clock fixed."""
+        set_shutters(not upper_open, lower_open)
+        update()
+
+    def toggle_lower() -> None:
+        """Change only the lower opening while keeping the probe and clock fixed."""
+        set_shutters(upper_open, not lower_open)
+        update()
+
     def measure(event: tk.Event) -> None:
         """Pin the probe at the nearest sample, clamping drags to the screen."""
         nonlocal probe
@@ -176,6 +196,7 @@ def main() -> None:
         """Restore the optical defaults and move the probe to the centre."""
         nonlocal probe, seconds
         select_model(False)
+        set_shutters(True, True)
         probe = WIDTH // 2
         seconds = 0.0
         for slider, (_, _, initial) in zip(sliders, controls):
@@ -185,16 +206,21 @@ def main() -> None:
     display.bind("<Configure>", request_resize)
     display.bind("<Button-1>", measure)
     display.bind("<B1-Motion>", measure)
-    style = dict(bg="#234456", fg=TEXT, activebackground="#319f98",
-                 relief="flat", width=17)
-    playback = tk.Button(root, command=toggle_playback, **style)
-    switch = tk.Button(root, command=toggle_view, **style)
-    reset_button = tk.Button(root, text="Reset experiment", command=reset, **style)
-    model = tk.Button(root, command=toggle_model, **style)
+    toolbar = tk.Frame(root, bg=BACKGROUND)
+    toolbar.grid(row=3, column=0, columnspan=3, sticky="ew", padx=8)
+    style = dict(bg="#234456", fg=TEXT, activebackground="#319f98", relief="flat")
+    playback = tk.Button(toolbar, command=toggle_playback, **style)
+    switch = tk.Button(toolbar, command=toggle_view, **style)
+    reset_button = tk.Button(toolbar, text="Reset experiment", command=reset, **style)
+    model = tk.Button(root, command=toggle_model, width=17, **style)
     model.grid(row=2, column=2)
-    for column, button in enumerate((playback, switch, reset_button)):
-        button.grid(row=3, column=column)
-    buttons = (playback, switch, reset_button, model)
+    upper_button = tk.Button(toolbar, command=toggle_upper, **style)
+    lower_button = tk.Button(toolbar, command=toggle_lower, **style)
+    actions = (playback, switch, upper_button, lower_button, reset_button)
+    for column, button in enumerate(actions):
+        toolbar.columnconfigure(column, weight=1, uniform="actions")
+        button.grid(row=0, column=column, sticky="ew", padx=4)
+    buttons = (*actions, model)
     size = 14
     resize_controls(sliders, buttons, size)
     root.bind("<Configure>", fit_controls)

@@ -89,3 +89,16 @@ if __name__ == "__main__":
     render(Experiment(), 460).save(DOCS / "dark.png")
     render(Experiment(distance_cm=75), 460).save(DOCS / "bright.png")
     render(Experiment(distance_cm=75, ideal=True), 460).save(DOCS / "ideal.png")
+
+    # Show each shutter change at the same instant and detector coordinate.
+    comparisons = []
+    for upper, lower in ((True, True), (True, False), (False, False), (False, True)):
+        state = Experiment(upper_open=upper, lower_open=lower)
+        bench = render_waves(state, 0.12, 460)
+        graph = render(state, 460)
+        pair = Image.new("RGB", (bench.width, bench.height + graph.height))
+        pair.paste(bench)
+        pair.paste(graph, (0, bench.height))
+        comparisons.append(pair)
+    comparisons[0].save(DOCS / "shutters.gif", save_all=True,
+                        append_images=comparisons[1:], duration=2200, loop=0)

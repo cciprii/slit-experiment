@@ -90,3 +90,33 @@ class ExperimentTests(unittest.TestCase):
                 self.assertEqual(len(values), 801)
                 self.assertEqual(values, values[::-1])
                 self.assertTrue(all(0 <= v <= 1 for v in values))
+
+    def test_shutter_validation(self):
+        """Require an explicit boolean for each shutter, even in ideal mode."""
+        for field in ("upper_open", "lower_open"):
+            for value in (1, 0, None, "open", []):
+                with self.assertRaises(ValueError):
+                    Experiment(**{field: value})
+
+    def test_dark_detector(self):
+        """All samples must go dark with both slits shut for either model."""
+        for ideal in (True, False):
+            setup = Experiment(ideal=ideal, upper_open=False, lower_open=False)
+            self.assertEqual(setup.profile(), (0.0,) * 801)
+
+    def test_single_opening_preserves_brightness_scale(self):
+        """Compare the centre and the first ideal minimum under all open paths."""
+        for ideal in (True, False):
+            both = Experiment(ideal=ideal).profile()
+            upper = Experiment(ideal=ideal, lower_open=False).profile()
+            lower = Experiment(ideal=ideal, upper_open=False).profile()
+            self.assertEqual(upper, lower[::-1])
+            self.assertAlmostEqual(4 * upper[400], both[400])
+            self.assertGreater(upper[460], both[460])
+            self.assertGreater(lower[460], both[460])
+            if ideal:
+                self.assertEqual(upper, (0.25,) * 801)
+            else:
+                self.assertGreater(upper[460], lower[460])
+                self.assertAlmostEqual(upper[460], 0.2422, places=4)
+                self.assertAlmostEqual(lower[460], 0.2315, places=4)

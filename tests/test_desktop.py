@@ -38,6 +38,16 @@ class DesktopTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 render(Experiment(), index)
 
+    def test_graph_compares_single_slit_against_both(self):
+        """Check that the reference keeps the original peak and the live trace drops."""
+        for probe in (200, 600):
+            image = render(Experiment(ideal=True, upper_open=False), probe)
+            self.assertEqual(image.getpixel((459, 228)), (161, 165, 214))
+            self.assertEqual(image.getpixel((459, 294)), (116, 235, 220))
+        closed = render(Experiment(upper_open=False, lower_open=False), 200)
+        self.assertEqual(closed.getpixel((459, 316)), (116, 235, 220))
+        self.assertNotEqual(closed.getpixel((459, 228)), (161, 165, 214))
+
 
 class InteractionTests(unittest.TestCase):
     """Drive the desktop with simulated Tk events and the actual image renderers."""
@@ -47,6 +57,7 @@ class InteractionTests(unittest.TestCase):
         self.clock = self.enterContext(patch("slit.desktop.monotonic", return_value=10.0))
         self.window = self.enterContext(patch("slit.desktop.tk.Tk")).return_value
         self.display = self.enterContext(patch("slit.desktop.tk.Canvas")).return_value
+        self.enterContext(patch("slit.desktop.tk.Frame"))
         self.scale = self.enterContext(patch("slit.desktop.tk.Scale", autospec=True))
         button = self.enterContext(patch("slit.desktop.tk.Button"))
         self.enterContext(patch("slit.desktop.ImageTk.PhotoImage", side_effect=keep_image))
@@ -55,13 +66,50 @@ class InteractionTests(unittest.TestCase):
         for slider in self.sliders:
             slider.get.side_effect = partial(slider_value, slider)
         self.playback = MagicMock()
-        button.side_effect = [self.playback, MagicMock(), MagicMock(), MagicMock()]
+        self.upper, self.lower = MagicMock(), MagicMock()
+        button.side_effect = [self.playback, MagicMock(), MagicMock(), MagicMock(),
+                              self.upper, self.lower]
         runpy.run_module("slit", run_name="__main__")
         self.window.mainloop.assert_called_once()
         self.events = dict(call.args for call in self.display.bind.call_args_list)
-        self.pause, self.change_view, self.restore, self.toggle_model = [
+        (self.pause, self.change_view, self.restore, self.toggle_model,
+         self.toggle_upper, self.toggle_lower) = [
             call.kwargs["command"] for call in button.call_args_list
         ]
+
+    def test_shutters_share_the_probe_and_preserve_pause(self):
+        """Close either opening across both views and restore the original settings."""
+        self.pause()
+        self.events["<Button-1>"](SimpleNamespace(x=640, y=181))
+        self.toggle_lower()
+        self.assertEqual(self.lower.configure.call_args.kwargs["text"], "Open lower slit")
+        self.assertEqual(self.display.image, render_waves(Experiment(lower_open=False), 0, 460))
+        self.change_view()
+        self.assertEqual(self.display.image, render(Experiment(lower_open=False), 460))
+        self.toggle_upper()
+        self.assertEqual(self.display.image,
+                         render(Experiment(upper_open=False, lower_open=False), 460))
+        self.toggle_lower()
+        self.assertEqual(self.display.image, render(Experiment(upper_open=False), 460))
+        self.toggle_model()
+        self.assertEqual(self.display.image, render(Experiment(ideal=True, upper_open=False), 460))
+        self.restore()
+        self.assertEqual(self.display.image, render(Experiment()))
+        self.assertEqual(self.upper.configure.call_args.kwargs["text"], "Close upper slit")
+        self.assertEqual(self.lower.configure.call_args.kwargs["text"], "Close lower slit")
+        self.window.after.assert_called_once()
+
+    def test_shutters_during_playback(self):
+        """Toggle the openings in motion without introducing another animation timer."""
+        self.toggle_upper()
+        self.toggle_lower()
+        self.window.after.assert_called_once()
+        self.clock.return_value += 0.125
+        self.window.after.call_args.args[1]()
+        dark = Experiment(upper_open=False, lower_open=False)
+        self.assertEqual(self.display.image, render_waves(dark, 0.125))
+        self.toggle_upper()
+        self.assertEqual(self.display.image, render_waves(Experiment(lower_open=False), 0.125))
 
     def test_controls_follow_window_size(self):
         """Check that the labels, tracks, handles and buttons resize together."""

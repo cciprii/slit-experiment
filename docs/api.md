@@ -118,6 +118,18 @@ Retain the chosen physical width while comparing with point openings.
 
 Switch models at the current probe and phase without disturbing playback.
 
+### `set_shutters(upper: bool, lower: bool) -> None`
+
+Synchronize both shutters and show the next action on each button.
+
+### `toggle_upper() -> None`
+
+Change only the upper opening while keeping the probe and clock fixed.
+
+### `toggle_lower() -> None`
+
+Change only the lower opening while keeping the probe and clock fixed.
+
 ### `measure(event: tk.Event) -> None`
 
 Pin the probe at the nearest sample, clamping drags to the screen.
@@ -158,13 +170,17 @@ Optical settings in slider units, with an optional ideal point-slit comparison.
 
 Reject invalid dimensions, overlapping openings and invalid model choices.
 
+### `slit_status(self) -> str`
+
+Name the open paths consistently in the diagram and intensity graph.
+
 ### `spacing_mm(self) -> float`
 
 Return the nominal small-angle fringe period λL/d in millimetres.
 
 ### `profile(self) -> tuple[float, ...]`
 
-Sample both detector edges and reuse the result while only the probe moves.
+Keep both-open normalization for every shutter state, including darkness.
 
 ## [slit/viewport.py](../slit/viewport.py)
 
@@ -194,14 +210,16 @@ Small complex-amplitude toolkit for coherent waves.
 
 A complex wave amplitude given by its real and imaginary components.
 
-### `fresnel_profile(wavelength: float, separation: float, width: float, source: float, screen: float, step: float, radius: int) -> tuple[float, ...]`
+### `fresnel_profile(wavelength: float, separation: float, width: float, source: float, screen: float, step: float, radius: int, *, upper_only: bool=False) -> tuple[float, ...]`
 
-Integrate a centred slit pair in millimetres and return 2*radius+1 intensities.
+Integrate a slit pair or its upper opening on one common intensity scale.
 
 The first six arguments are positive lengths in mm. Each opening is narrower
 than the centre separation. The phase at aperture coordinate u is
 pi/λ * ((1/source + 1/screen)*u² - 2*x*u/screen), up to a common term.
 Symmetric points ±u share the quadratic term and combine into a cosine.
+With only the upper opening, retain the complete phase at all 2*radius+1
+detector samples. Positive detector coordinates point towards the upper slit.
 
 ### `__post_init__(self) -> None`
 

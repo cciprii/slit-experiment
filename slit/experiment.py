@@ -30,6 +30,8 @@ class Experiment:
     source_cm: int = 100
     slit_width_um: int = 65
     ideal: bool = False
+    upper_open: bool = True
+    lower_open: bool = True
 
     def __post_init__(self) -> None:
         """Reject invalid dimensions, overlapping openings and invalid model choices."""
@@ -46,6 +48,19 @@ class Experiment:
             raise ValueError("Slit width must be less than centre separation.")
         if type(self.ideal) is not bool:
             raise ValueError("The ideal model flag must be a boolean.")
+        if type(self.upper_open) is not bool or type(self.lower_open) is not bool:
+            raise ValueError("Each slit must be either open or closed.")
+
+    @property
+    def slit_status(self) -> str:
+        """Name the open paths consistently in the diagram and intensity graph."""
+        if self.upper_open and self.lower_open:
+            return "Double slit"
+        if self.upper_open:
+            return "Upper slit only"
+        if self.lower_open:
+            return "Lower slit only"
+        return "Both slits closed"
 
     @property
     def spacing_mm(self) -> float:
@@ -54,14 +69,23 @@ class Experiment:
 
     @lru_cache(maxsize=8)
     def profile(self) -> tuple[float, ...]:
-        """Sample both detector edges and reuse the result while only the probe moves."""
+        """Keep both-open normalization for every shutter state, including darkness."""
         radius = HALF_SCREEN_MM * SAMPLES_PER_MM
+        if not (self.upper_open or self.lower_open):
+            return (0.0,) * (2 * radius + 1)
+        single = self.upper_open != self.lower_open
         if not self.ideal:
-            return fresnel_profile(
+            values = fresnel_profile(
                 self.wavelength_nm * 1e-6, self.separation_um * 1e-3,
                 self.slit_width_um * 1e-3, self.source_cm * 10,
                 self.distance_cm * 10, 1 / SAMPLES_PER_MM, radius,
+                upper_only=single,
             )
+            # The centred source makes the lower opening a mirror of the upper.
+            return values if self.upper_open else values[::-1]
+
+        if single:
+            return (0.25,) * (2 * radius + 1)
 
         # A centred source contributes the same phase to both point openings.
         first = Amplitude.unit(0)
