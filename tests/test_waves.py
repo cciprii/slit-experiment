@@ -78,3 +78,36 @@ class DiffractionTests(unittest.TestCase):
         for radius in (-1, True, 1.5):
             with self.assertRaises(ValueError):
                 fresnel_profile(0.0005, 0.2, 0.1, 100, 500, 0.025, radius)
+
+    def test_single_slit_far_field_zeros(self):
+        """Check the first two diffraction zeros and the quarter-scale peak."""
+        wavelength, screen = 0.00052, 1e9
+        for width in (0.05, 0.065, 0.13):
+            step = wavelength * screen / (2 * width)
+            p = fresnel_profile(wavelength, 0.26, width, 1e9, screen, step, 4,
+                                upper_only=True)
+            self.assertAlmostEqual(p[4], 0.25)
+            self.assertAlmostEqual(p[5], 1 / math.pi**2)
+            for i in (0, 2, 6, 8):
+                self.assertAlmostEqual(p[i], 0)
+
+    def test_single_slit_with_curved_incident_wave(self):
+        """Compare a displaced opening to direct midpoint integration in SI units."""
+        profile = fresnel_profile(0.00052, 0.26, 0.065, 1000, 1500, 0.025, 400,
+                                  upper_only=True)
+        for offset in (-400, -60, 0, 60, 400):
+            x = offset * 25e-6
+            count = 4096
+            real = imag = 0.0
+            for i in range(count):
+                u = 130e-6 + 65e-6 * ((i + 0.5) / count - 0.5)
+                phase = math.pi / 520e-9 * (u**2 + (u - x)**2 / 1.5)
+                real += math.cos(phase)
+                imag += math.sin(phase)
+            self.assertAlmostEqual(profile[400 + offset],
+                                   (real**2 + imag**2) / (2 * count)**2, places=7)
+
+    def test_invalid_aperture_choice(self):
+        """Reject ambiguous numeric flags for single-aperture integration."""
+        with self.assertRaises(ValueError):
+            fresnel_profile(0.00052, 0.26, 0.065, 1000, 1500, 0.025, 2, upper_only=1)

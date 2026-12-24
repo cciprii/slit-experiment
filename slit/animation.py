@@ -63,10 +63,12 @@ def _apparatus(setup: Experiment, probe: int) -> Image.Image:
     image = Image.new("RGB", FRAME_SIZE, BACKGROUND)
     draw = ImageDraw.Draw(image)
     label = ImageFont.load_default(size=15)
-    draw.text((LEFT, 8), "Double slit   /   Schematic", TEXT,
+    draw.text((LEFT, 8), f"{setup.slit_status}   /   Schematic", TEXT,
               font=ImageFont.load_default(size=22))
     opening = "Ideal slits" if setup.ideal else f"Width  {setup.slit_width_um} microns"
-    geometry = f"{opening}     Centres  {setup.separation_um} microns     Period  {setup.spacing_mm:.3f} mm"
+    geometry = f"{opening}     Centres  {setup.separation_um} microns"
+    if setup.upper_open and setup.lower_open:
+        geometry += f"     Period  {setup.spacing_mm:.3f} mm"
     draw.text((LEFT + WIDTH, 13), geometry, "#74ebdc", font=label, anchor="ra")
     _ruler(draw, setup)
     _, screen = bench_positions(setup)
@@ -119,7 +121,10 @@ def render_waves(setup: Experiment, seconds: float, probe: int = WIDTH // 2) -> 
                   fill="#44647a", width=SCALE)
     _crests(wave, source, mid, (-angle, angle), travel, pitch, source_path + 20, "#71d9de")
     wave.rectangle((PLATE_X * SCALE, 0, field.width, field.height), BACKGROUND)
-    for sign, color in ((-1, "#76ead6"), (1, "#78baff")):
+    for sign, color, opened in ((-1, "#76ead6", setup.upper_open),
+                                (1, "#78baff", setup.lower_open)):
+        if not opened:
+            continue
         y = mid + sign * half_gap
         angles = (degrees(atan2(-y, screen - PLATE_X)),
                   degrees(atan2(2 * mid - y, screen - PLATE_X)))
@@ -133,6 +138,10 @@ def render_waves(setup: Experiment, seconds: float, probe: int = WIDTH // 2) -> 
                        (slit_a + half_width, slit_b - half_width),
                        (slit_b + half_width, BOTTOM - 10)):
         draw.rounded_rectangle((PLATE_X - 4, start, PLATE_X + 4, end), 2, "#98adc0")
+    for y, opened in ((slit_a, setup.upper_open), (slit_b, setup.lower_open)):
+        if not opened:
+            draw.rectangle((PLATE_X - 6, y - half_width, PLATE_X + 6, y + half_width),
+                           fill="#ff996d")
     draw.rounded_rectangle((screen - 4, TOP, screen + 3, BOTTOM), 2, "#98adc0")
     draw.rounded_rectangle((source - 15, CENTRE - 43, source - 5, CENTRE + 43), 3, "#98adc0")
     draw.ellipse((source - 7, CENTRE - 7, source + 7, CENTRE + 7), "#74ebdc")
@@ -142,6 +151,6 @@ def render_waves(setup: Experiment, seconds: float, probe: int = WIDTH // 2) -> 
         draw.text((source - 25, CENTRE), "Light source", MUTED, font=label, anchor="rm")
     else:
         draw.text((source, 363), "Light source", MUTED, font=label, anchor="mm")
-    draw.text((PLATE_X, 363), "Double slit", MUTED, font=label, anchor="mm")
+    draw.text((PLATE_X, 363), "Barrier", MUTED, font=label, anchor="mm")
     draw.text((screen + 50, 363), "Screen (mm)", MUTED, font=label, anchor="mm")
     return image
