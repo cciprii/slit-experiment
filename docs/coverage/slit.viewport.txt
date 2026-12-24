@@ -19,21 +19,21 @@
     2:     @classmethod
     2:     def fit(cls, width: int, height: int) -> "Viewport":
                """Centre the largest proportional image that fits the available space."""
-   21:         if width < 1 or height < 1:
+   23:         if width < 1 or height < 1:
     4:             raise ValueError("Canvas dimensions must be positive.")
-   17:         scale = min(width / FRAME_SIZE[0], height / FRAME_SIZE[1])
-   17:         w = max(1, round(FRAME_SIZE[0] * scale))
-   17:         h = max(1, round(FRAME_SIZE[1] * scale))
-   17:         return cls(w, h, (width - w) // 2, (height - h) // 2)
+   19:         scale = min(width / FRAME_SIZE[0], height / FRAME_SIZE[1])
+   19:         w = max(1, round(FRAME_SIZE[0] * scale))
+   19:         h = max(1, round(FRAME_SIZE[1] * scale))
+   19:         return cls(w, h, (width - w) // 2, (height - h) // 2)
 
     1:     def project(self, frame: Image.Image) -> Image.Image:
                """Scale an original frame once, avoiding copies at the native size."""
-   45:         if frame.size == (self.width, self.height):
-   40:             return frame
+   59:         if frame.size == (self.width, self.height):
+   54:             return frame
     5:         return frame.resize((self.width, self.height), Image.Resampling.BICUBIC)
 
     1:     def frame_point(self, x: int, y: int) -> tuple[int, int]:
                """Map canvas pixels to the original frame, including drags past its edges."""
                # Pillow samples at pixel centres, half a pixel from the top-left edges.
-   24:         return (round((x - self.left + 0.5) * FRAME_SIZE[0] / self.width - 0.5),
-   12:                 round((y - self.top + 0.5) * FRAME_SIZE[1] / self.height - 0.5))
+   26:         return (round((x - self.left + 0.5) * FRAME_SIZE[0] / self.width - 0.5),
+   13:                 round((y - self.top + 0.5) * FRAME_SIZE[1] / self.height - 0.5))

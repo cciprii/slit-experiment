@@ -59,10 +59,38 @@ determines the brightness on the screen.
 - **Intensity graph** displays the same detector horizontally for precise
   measurements. **Wave animation** brings back the apparatus. Both views keep
   the settings and probe position.
-- **Reset experiment** restores finite slits and the optical defaults, centres the probe and
-  restarts the wave phase. It preserves the current view and pause state.
+- **Reset experiment** opens both slits, restores the finite-slit defaults,
+  centres the probe and restarts the wave phase. It preserves the current
+  view and pause state.
 
 The animation slows the optical oscillations so the wavefronts are visible.
+
+## Can closing a slit make a dark spot brighter?
+
+1. Reset the experiment. Choose **Intensity graph** and drag the probe to
+   **+1.500 mm**. Leave it there for the rest of the comparison.
+2. Click **Close lower slit**. The upper opening alone now lights the same
+   spot. The solid teal curve follows the open slit. The dashed curve shows
+   what both slits would produce at the current settings.
+3. Click **Close upper slit**. Both openings are blocked and the detector
+   goes dark. Switch to **Wave animation** to see the orange shutters.
+   The incoming wave still reaches the barrier.
+4. Click **Open lower slit** to measure the lower opening alone. Finally,
+   click **Open upper slit** to recover the original interference pattern.
+
+| Openings | At +1.500 mm | At the centre |
+| --- | ---: | ---: |
+| Both | 0.0% | 99.8% |
+| Upper only | 24.2% | 24.9% |
+| Neither | 0.0% | 0.0% |
+| Lower only | 23.2% | 24.9% |
+
+These are rounded readings with the default finite slits. At +1.500 mm
+the waves nearly cancel. Blocking one path removes that cancellation. At
+the centre the waves reinforce each other, so closing either slit reduces
+the intensity to a quarter of its previous value.
+
+![Four shutter settings with the probe pinned at +1.500 mm](docs/shutters.gif)
 
 ## Resize the window
 
@@ -120,9 +148,9 @@ width as needed. For example, 100 µm separation allows at most 99 µm width.
 The source is centred and coherent. Both slits have the same width. The
 calculation uses one transverse dimension, a small-angle approximation and
 uniform amplitude across each opening. It ignores polarization and absolute
-power loss with distance. Each measurement is a fraction of the intensity
-obtained if all contributions arrived in phase. The brightest point in a
-finite-width run can therefore be below 100%.
+power loss with distance. All four shutter settings use the same reference
+intensity, obtained when every contribution from both openings arrives
+in phase. The brightest point in a finite-width run can be below 100%.
 
 **Ideal slits.** With wavelength λ, screen distance L and centre separation d,
 the nominal period is `s = λL/d`. At detector position x the two amplitudes
@@ -139,9 +167,11 @@ R and detector position x, the phase after removing a common term is
 
 All lengths are converted to millimetres. The code integrates the real and
 imaginary parts of the wave across the openings with composite Simpson's rule
-using 128 intervals per slit. Symmetry pairs opposite points and halves the
-number of detector positions computed. Squaring the magnitude of the mean
-amplitude gives the intensity. The tests compare this shortcut with a direct
+using 128 intervals per slit. With both slits open, symmetry pairs opposite
+points and halves the number of detector positions computed. With one open,
+the calculation keeps the full complex phase across that opening and the
+normalization for two slits. The lower-slit profile mirrors the upper one
+because the source is centred. The tests compare the results with a direct
 sum using 4,096 midpoints in each opening. They also check the far-field limit,
 where the single-slit diffraction envelope multiplies the ideal fringe pattern.
 

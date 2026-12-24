@@ -19,129 +19,138 @@
 
     1: def probe_at(y: int) -> int:
            """Map a vertical pointer position to a detector sample, positive upwards."""
- 7625:     return min(WIDTH, max(0, round(WIDTH * (BOTTOM - y) / (BOTTOM - TOP))))
+10998:     return min(WIDTH, max(0, round(WIDTH * (BOTTOM - y) / (BOTTOM - TOP))))
 
 
     1: def bench_positions(setup: Experiment) -> tuple[int, int]:
            """Place source and screen independently, measured from the fixed barrier."""
-  126:     source = PLATE_X - round(setup.source_cm * PIXELS_PER_CM)
-  126:     screen = PLATE_X + round(setup.distance_cm * PIXELS_PER_CM)
-  126:     return source, screen
+  169:     source = PLATE_X - round(setup.source_cm * PIXELS_PER_CM)
+  169:     screen = PLATE_X + round(setup.distance_cm * PIXELS_PER_CM)
+  169:     return source, screen
 
 
     1: def plate_geometry(setup: Experiment) -> tuple[int, int]:
            """Magnify the transverse slit spacing and width, returning half-sizes in pixels."""
-   57:     half_gap = round(setup.separation_um / 7)
-   57:     half_width = 2 if setup.ideal else min(half_gap - 2, max(3, round(setup.slit_width_um / 7)))
-   57:     return half_gap, half_width
+   79:     half_gap = round(setup.separation_um / 7)
+   79:     half_width = 2 if setup.ideal else min(half_gap - 2, max(3, round(setup.slit_width_um / 7)))
+   79:     return half_gap, half_width
 
 
     1: def _ruler(draw: ImageDraw.ImageDraw, setup: Experiment) -> None:
            """Mark each 25 cm along the bench and label the two active distances."""
-   27:     source, screen = bench_positions(setup)
-   27:     left = PLATE_X - round(SOURCE_CM[1] * PIXELS_PER_CM)
-   27:     right = PLATE_X + round(DISTANCE_CM[1] * PIXELS_PER_CM)
-   27:     draw.line((left, 50, right, 50), "#344457")
-  594:     for cm in range(-SOURCE_CM[1], DISTANCE_CM[1] + 1, 25):
-  567:         x = PLATE_X + round(cm * PIXELS_PER_CM)
-  567:         draw.line((x, 47, x, 53), "#527087")
-   27:     draw.line((source, 50, screen, 50), MUTED)
-  108:     for x in (source, PLATE_X, screen):
-   81:         draw.line((x, 43, x, 57), TEXT, width=2)
-   27:     label = ImageFont.load_default(size=15)
-  108:     for start, end, cm in ((source, PLATE_X, setup.source_cm),
-   27:                            (PLATE_X, screen, setup.distance_cm)):
+   39:     source, screen = bench_positions(setup)
+   39:     left = PLATE_X - round(SOURCE_CM[1] * PIXELS_PER_CM)
+   39:     right = PLATE_X + round(DISTANCE_CM[1] * PIXELS_PER_CM)
+   39:     draw.line((left, 50, right, 50), "#344457")
+  858:     for cm in range(-SOURCE_CM[1], DISTANCE_CM[1] + 1, 25):
+  819:         x = PLATE_X + round(cm * PIXELS_PER_CM)
+  819:         draw.line((x, 47, x, 53), "#527087")
+   39:     draw.line((source, 50, screen, 50), MUTED)
+  156:     for x in (source, PLATE_X, screen):
+  117:         draw.line((x, 43, x, 57), TEXT, width=2)
+   39:     label = ImageFont.load_default(size=15)
+  156:     for start, end, cm in ((source, PLATE_X, setup.source_cm),
+   39:                            (PLATE_X, screen, setup.distance_cm)):
                # Put short-span labels outside the span so both end marks stay visible.
-   54:         centre = (start + end) // 2 if end - start >= 65 else start - 34
-   54:         draw.rectangle((centre - 28, 40, centre + 28, 59), BACKGROUND)
-   54:         draw.text((centre, 49), f"{cm} cm", TEXT, font=label, anchor="mm")
+   78:         centre = (start + end) // 2 if end - start >= 65 else start - 34
+   78:         draw.rectangle((centre - 28, 40, centre + 28, 59), BACKGROUND)
+   78:         draw.text((centre, 49), f"{cm} cm", TEXT, font=label, anchor="mm")
 
 
     2: @lru_cache(maxsize=1)
     2: def _apparatus(setup: Experiment, probe: int) -> Image.Image:
            """Cache stationary labels, detector colours and probe for the current setup."""
-   27:     image = Image.new("RGB", FRAME_SIZE, BACKGROUND)
-   27:     draw = ImageDraw.Draw(image)
-   27:     label = ImageFont.load_default(size=15)
-   54:     draw.text((LEFT, 8), "Double slit   /   Schematic", TEXT,
-   27:               font=ImageFont.load_default(size=22))
-   27:     opening = "Ideal slits" if setup.ideal else f"Width  {setup.slit_width_um} microns"
-   27:     geometry = f"{opening}     Centres  {setup.separation_um} microns     Period  {setup.spacing_mm:.3f} mm"
-   27:     draw.text((LEFT + WIDTH, 13), geometry, "#74ebdc", font=label, anchor="ra")
-   27:     _ruler(draw, setup)
-   27:     _, screen = bench_positions(setup)
-   27:     profile = setup.profile()
- 7614:     for y in range(TOP, BOTTOM + 1):
- 7587:         draw.line((screen + 14, y, screen + 82, y), intensity_color(profile[probe_at(y)]))
-  324:     for mm in range(-HALF_SCREEN_MM, HALF_SCREEN_MM + 1, 2):
-  297:         y = CENTRE - mm * (BOTTOM - TOP) / (2 * HALF_SCREEN_MM)
-  297:         draw.line((screen + 88, y, screen + 95, y), MUTED)
-  297:         draw.text((screen + 104, y), str(mm), MUTED, font=label, anchor="lm")
-   27:     marker = BOTTOM - round(probe * (BOTTOM - TOP) / WIDTH)
-   81:     draw.polygon([(screen + 7, marker - 5), (screen + 14, marker),
-   54:                   (screen + 7, marker + 5)], "#ffca70")
-   27:     draw.line((screen + 14, marker, screen + 95, marker), "#ffca70")
-   27:     draw.text((LEFT, 394), readout(probe, profile), "#ffca70", font=label)
-   27:     draw.text((860, 394), "Drag vertically to measure", MUTED, font=label, anchor="ra")
-   27:     return image
+   39:     image = Image.new("RGB", FRAME_SIZE, BACKGROUND)
+   39:     draw = ImageDraw.Draw(image)
+   39:     label = ImageFont.load_default(size=15)
+   78:     draw.text((LEFT, 8), f"{setup.slit_status}   /   Schematic", TEXT,
+   39:               font=ImageFont.load_default(size=22))
+   39:     opening = "Ideal slits" if setup.ideal else f"Width  {setup.slit_width_um} microns"
+   39:     geometry = f"{opening}     Centres  {setup.separation_um} microns"
+   39:     if setup.upper_open and setup.lower_open:
+   30:         geometry += f"     Period  {setup.spacing_mm:.3f} mm"
+   39:     draw.text((LEFT + WIDTH, 13), geometry, "#74ebdc", font=label, anchor="ra")
+   39:     _ruler(draw, setup)
+   39:     _, screen = bench_positions(setup)
+   39:     profile = setup.profile()
+10998:     for y in range(TOP, BOTTOM + 1):
+10959:         draw.line((screen + 14, y, screen + 82, y), intensity_color(profile[probe_at(y)]))
+  468:     for mm in range(-HALF_SCREEN_MM, HALF_SCREEN_MM + 1, 2):
+  429:         y = CENTRE - mm * (BOTTOM - TOP) / (2 * HALF_SCREEN_MM)
+  429:         draw.line((screen + 88, y, screen + 95, y), MUTED)
+  429:         draw.text((screen + 104, y), str(mm), MUTED, font=label, anchor="lm")
+   39:     marker = BOTTOM - round(probe * (BOTTOM - TOP) / WIDTH)
+  117:     draw.polygon([(screen + 7, marker - 5), (screen + 14, marker),
+   78:                   (screen + 7, marker + 5)], "#ffca70")
+   39:     draw.line((screen + 14, marker, screen + 95, marker), "#ffca70")
+   39:     draw.text((LEFT, 394), readout(probe, profile), "#ffca70", font=label)
+   39:     draw.text((860, 394), "Drag vertically to measure", MUTED, font=label, anchor="ra")
+   39:     return image
 
 
     6: def _crests(draw: ImageDraw.ImageDraw, x: int, y: int, angles: tuple[float, float],
     5:             offset: float, pitch: float, extent: float, color: str) -> None:
            """Draw successive crests in a forward-facing cone, spaced by one wavelength."""
-  156:     radius = offset % pitch
- 1823:     while radius < extent:
- 3334:         bounds = ((x - radius) * SCALE, (y - radius) * SCALE,
- 1667:                   (x + radius) * SCALE, (y + radius) * SCALE)
- 1667:         draw.arc(bounds, *angles, fill=color, width=5)
- 1667:         radius += pitch
+  191:     radius = offset % pitch
+ 2206:     while radius < extent:
+ 4030:         bounds = ((x - radius) * SCALE, (y - radius) * SCALE,
+ 2015:                   (x + radius) * SCALE, (y + radius) * SCALE)
+ 2015:         draw.arc(bounds, *angles, fill=color, width=5)
+ 2015:         radius += pitch
 
 
     1: def render_waves(setup: Experiment, seconds: float, probe: int = WIDTH // 2) -> Image.Image:
            """Render a frame at a nonnegative simulation time with the given probe sample."""
-   61:     if type(seconds) not in (int, float) or not isfinite(seconds) or seconds < 0:
+   79:     if type(seconds) not in (int, float) or not isfinite(seconds) or seconds < 0:
     5:         raise ValueError("Elapsed time must be finite and nonnegative.")
-   56:     if type(probe) is not int or not 0 <= probe <= WIDTH:
+   74:     if type(probe) is not int or not 0 <= probe <= WIDTH:
     4:         raise ValueError("Choose a sample on the detector.")
-   52:     image = _apparatus(setup, probe).copy()
-   52:     source, screen = bench_positions(setup)
-   52:     half_gap, half_width = plate_geometry(setup)
-   52:     pitch = setup.wavelength_nm / NM_PER_PIXEL
-   52:     travel = SPEED * seconds
-   52:     source_path = hypot(PLATE_X - source, half_gap)
-   52:     field = Image.new("RGB", (screen * SCALE, (BOTTOM - TOP) * SCALE), BACKGROUND)
-   52:     wave = ImageDraw.Draw(field)
-   52:     mid = CENTRE - TOP
-   52:     angle = degrees(atan2(half_gap + half_width + 12, PLATE_X - source))
-  156:     for sign in (-1, 1):
-  104:         end_y = mid + sign * half_gap
-  208:         wave.line((source * SCALE, mid * SCALE, PLATE_X * SCALE, end_y * SCALE),
-  104:                   fill="#44647a", width=SCALE)
-   52:     _crests(wave, source, mid, (-angle, angle), travel, pitch, source_path + 20, "#71d9de")
-   52:     wave.rectangle((PLATE_X * SCALE, 0, field.width, field.height), BACKGROUND)
-  156:     for sign, color in ((-1, "#76ead6"), (1, "#78baff")):
-  104:         y = mid + sign * half_gap
-  208:         angles = (degrees(atan2(-y, screen - PLATE_X)),
-  104:                   degrees(atan2(2 * mid - y, screen - PLATE_X)))
-  208:         _crests(wave, PLATE_X, y, angles, travel - source_path, pitch,
-  104:                 hypot(screen - PLATE_X, mid + half_gap), color)
-   52:     image.paste(field.resize((screen, BOTTOM - TOP), Image.Resampling.BILINEAR), (0, TOP))
+   70:     image = _apparatus(setup, probe).copy()
+   70:     source, screen = bench_positions(setup)
+   70:     half_gap, half_width = plate_geometry(setup)
+   70:     pitch = setup.wavelength_nm / NM_PER_PIXEL
+   70:     travel = SPEED * seconds
+   70:     source_path = hypot(PLATE_X - source, half_gap)
+   70:     field = Image.new("RGB", (screen * SCALE, (BOTTOM - TOP) * SCALE), BACKGROUND)
+   70:     wave = ImageDraw.Draw(field)
+   70:     mid = CENTRE - TOP
+   70:     angle = degrees(atan2(half_gap + half_width + 12, PLATE_X - source))
+  210:     for sign in (-1, 1):
+  140:         end_y = mid + sign * half_gap
+  280:         wave.line((source * SCALE, mid * SCALE, PLATE_X * SCALE, end_y * SCALE),
+  140:                   fill="#44647a", width=SCALE)
+   70:     _crests(wave, source, mid, (-angle, angle), travel, pitch, source_path + 20, "#71d9de")
+   70:     wave.rectangle((PLATE_X * SCALE, 0, field.width, field.height), BACKGROUND)
+  280:     for sign, color, opened in ((-1, "#76ead6", setup.upper_open),
+   70:                                 (1, "#78baff", setup.lower_open)):
+  140:         if not opened:
+   19:             continue
+  121:         y = mid + sign * half_gap
+  242:         angles = (degrees(atan2(-y, screen - PLATE_X)),
+  121:                   degrees(atan2(2 * mid - y, screen - PLATE_X)))
+  242:         _crests(wave, PLATE_X, y, angles, travel - source_path, pitch,
+  121:                 hypot(screen - PLATE_X, mid + half_gap), color)
+   70:     image.paste(field.resize((screen, BOTTOM - TOP), Image.Resampling.BILINEAR), (0, TOP))
 
-   52:     draw = ImageDraw.Draw(image)
-   52:     slit_a, slit_b = CENTRE - half_gap, CENTRE + half_gap
-  260:     for start, end in ((TOP + 10, slit_a - half_width),
-   52:                        (slit_a + half_width, slit_b - half_width),
-   52:                        (slit_b + half_width, BOTTOM - 10)):
-  156:         draw.rounded_rectangle((PLATE_X - 4, start, PLATE_X + 4, end), 2, "#98adc0")
-   52:     draw.rounded_rectangle((screen - 4, TOP, screen + 3, BOTTOM), 2, "#98adc0")
-   52:     draw.rounded_rectangle((source - 15, CENTRE - 43, source - 5, CENTRE + 43), 3, "#98adc0")
-   52:     draw.ellipse((source - 7, CENTRE - 7, source + 7, CENTRE + 7), "#74ebdc")
-   52:     draw.ellipse((source - 3, CENTRE - 3, source + 3, CENTRE + 3), TEXT)
-   52:     label = ImageFont.load_default(size=15)
-   52:     if PLATE_X - source < 100:
+   70:     draw = ImageDraw.Draw(image)
+   70:     slit_a, slit_b = CENTRE - half_gap, CENTRE + half_gap
+  350:     for start, end in ((TOP + 10, slit_a - half_width),
+   70:                        (slit_a + half_width, slit_b - half_width),
+   70:                        (slit_b + half_width, BOTTOM - 10)):
+  210:         draw.rounded_rectangle((PLATE_X - 4, start, PLATE_X + 4, end), 2, "#98adc0")
+  210:     for y, opened in ((slit_a, setup.upper_open), (slit_b, setup.lower_open)):
+  140:         if not opened:
+   38:             draw.rectangle((PLATE_X - 6, y - half_width, PLATE_X + 6, y + half_width),
+   19:                            fill="#ff996d")
+   70:     draw.rounded_rectangle((screen - 4, TOP, screen + 3, BOTTOM), 2, "#98adc0")
+   70:     draw.rounded_rectangle((source - 15, CENTRE - 43, source - 5, CENTRE + 43), 3, "#98adc0")
+   70:     draw.ellipse((source - 7, CENTRE - 7, source + 7, CENTRE + 7), "#74ebdc")
+   70:     draw.ellipse((source - 3, CENTRE - 3, source + 3, CENTRE + 3), TEXT)
+   70:     label = ImageFont.load_default(size=15)
+   70:     if PLATE_X - source < 100:
     2:         draw.text((source - 25, CENTRE), "Light source", MUTED, font=label, anchor="rm")
            else:
-   50:         draw.text((source, 363), "Light source", MUTED, font=label, anchor="mm")
-   52:     draw.text((PLATE_X, 363), "Double slit", MUTED, font=label, anchor="mm")
-   52:     draw.text((screen + 50, 363), "Screen (mm)", MUTED, font=label, anchor="mm")
-   52:     return image
+   68:         draw.text((source, 363), "Light source", MUTED, font=label, anchor="mm")
+   70:     draw.text((PLATE_X, 363), "Barrier", MUTED, font=label, anchor="mm")
+   70:     draw.text((screen + 50, 363), "Screen (mm)", MUTED, font=label, anchor="mm")
+   70:     return image

@@ -1,5 +1,5 @@
-    7: """Launch the desktop experiment with python -m slit."""
+    9: """Launch the desktop experiment with python -m slit."""
 
-    7: from .desktop import main
+    9: from .desktop import main
 
-    7: main()
+    9: main()

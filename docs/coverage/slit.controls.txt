@@ -13,14 +13,14 @@
 
     1: def resize_controls(sliders: list[tk.Scale], buttons: tuple[tk.Button, ...], size: int) -> None:
            """Grow labels, handles, tracks and buttons together, limiting drag distance."""
-    9:     font = ("DejaVu Sans", -size)  # Negative Tk font sizes are in pixels.
-   54:     for slider in sliders:
-   90:         slider.configure(font=font, width=size, sliderlength=2 * size,
-   45:                          length=min(420, 18 * size))
-   45:         slider.grid_configure(pady=(0, size))
-   45:     for button in buttons:
-   36:         button.configure(font=font, padx=size, pady=size // 2)
-   36:         button.grid_configure(pady=(0, size))
+   11:     font = ("DejaVu Sans", -size)  # Negative Tk font sizes are in pixels.
+   66:     for slider in sliders:
+  110:         slider.configure(font=font, width=size, sliderlength=2 * size,
+   55:                          length=min(420, 18 * size))
+   55:         slider.grid_configure(pady=(0, size))
+   77:     for button in buttons:
+   66:         button.configure(font=font, padx=size, pady=size // 2)
+   66:         button.grid_configure(pady=(0, size))
 
 
     1: def select_value(event: tk.Event) -> None:
