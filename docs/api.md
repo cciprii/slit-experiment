@@ -102,13 +102,17 @@ Render one pending change or advance the animation using elapsed time.
 
 Keep exactly one animation timer while the wave view is playing.
 
-### `toggle_playback() -> None`
+### `playback_or_probe() -> None`
 
-Pause or resume the moving crests without changing their phase.
+Control the wave clock or pin a static view to the first dark band.
 
 ### `toggle_view() -> None`
 
-Switch between the wave diagram and graph while retaining the probe.
+Return to the wave diagram or inspect its intensity graph.
+
+### `toggle_photons() -> None`
+
+Compare a seeded exposure with the intensity at the same probe.
 
 ### `select_model(use_ideal: bool) -> None`
 
@@ -178,9 +182,49 @@ Name the open paths consistently in the diagram and intensity graph.
 
 Return the nominal small-angle fringe period λL/d in millimetres.
 
+### `first_minimum(self) -> int | None`
+
+Find the first positive local minimum with both slits open, if visible.
+
 ### `profile(self) -> tuple[float, ...]`
 
 Keep both-open normalization for every shutter state, including darkness.
+
+## [slit/photons.py](../slit/photons.py)
+
+Sample individual detector positions from a discrete wave intensity profile.
+
+### `cumulative_profile(intensities: tuple[float, ...]) -> tuple[float, ...]`
+
+Return normalized cumulative weights, or an empty tuple for a dark screen.
+
+### `PhotonSampler`
+
+Draw independent hits for one fixed profile using a private random stream.
+
+### `__init__(self, intensities: tuple[float, ...], seed: int)`
+
+Prepare the distribution once and start a repeatable exposure.
+
+### `detect(self) -> int | None`
+
+Return one detector index, or None if no light reaches the detector.
+
+### `expose(self, count: int) -> tuple[int, ...]`
+
+Draw count detections in arrival order, returning no hits in darkness.
+
+## [slit/snapshot.py](../slit/snapshot.py)
+
+Draw a repeatable photon exposure and inspect a small region of the screen.
+
+### `_exposure(setup: Experiment) -> tuple[Image.Image, tuple[int, ...]]`
+
+Cache the unmarked image and exact counts so moving the probe adds no hits.
+
+### `render_snapshot(setup: Experiment, probe: int=WIDTH // 2) -> Image.Image`
+
+Mark the probe and count hits within 0.100 mm, clipped to the detector.
 
 ## [slit/viewport.py](../slit/viewport.py)
 

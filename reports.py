@@ -76,6 +76,7 @@ if __name__ == "__main__":
     from slit.animation import NM_PER_PIXEL, SPEED, render_waves
     from slit.detector import render
     from slit.experiment import Experiment
+    from slit.snapshot import render_snapshot
 
     setup = Experiment()
     period = setup.wavelength_nm / NM_PER_PIXEL / SPEED
@@ -89,6 +90,15 @@ if __name__ == "__main__":
     render(Experiment(), 460).save(DOCS / "dark.png")
     render(Experiment(distance_cm=75), 460).save(DOCS / "bright.png")
     render(Experiment(distance_cm=75, ideal=True), 460).save(DOCS / "ideal.png")
+
+    # Keep the first dark band pinned while blocking the lower path.
+    probe = setup.first_minimum()
+    both = render_snapshot(setup, probe)
+    upper_only = render_snapshot(Experiment(lower_open=False), probe)
+    snapshots = Image.new("RGB", (both.width, both.height * 2))
+    snapshots.paste(both)
+    snapshots.paste(upper_only, (0, both.height))
+    snapshots.save(DOCS / "photons.png")
 
     # Show each shutter change at the same instant and detector coordinate.
     comparisons = []

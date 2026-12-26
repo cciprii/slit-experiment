@@ -12,6 +12,7 @@ from .experiment import (
     DISTANCE_CM, SEPARATION_UM, SLIT_WIDTH_UM, SOURCE_CM, WAVELENGTH_NM,
     Experiment, width_limit,
 )
+from .snapshot import render_snapshot
 from .viewport import Viewport
 
 
@@ -33,7 +34,7 @@ def main() -> None:
     resize_pending = False
     defaults = Experiment()
     probe = WIDTH // 2
-    show_waves = True
+    view = "waves"
     playing = True
     ideal = False
     upper_open = lower_open = True
@@ -104,7 +105,12 @@ def main() -> None:
         """Render the selected view at its original resolution before scaling."""
         nonlocal frame
         setup = settings()
-        frame = render_waves(setup, seconds, probe) if show_waves else render(setup, probe)
+        if view == "waves":
+            frame = render_waves(setup, seconds, probe)
+        else:
+            state = "normal" if setup.first_minimum() is not None else "disabled"
+            playback.configure(text="Find dark band", state=state)
+            frame = render_snapshot(setup, probe) if view == "photons" else render(setup, probe)
         paint()
 
     def request_update(_value: str) -> None:
@@ -117,7 +123,7 @@ def main() -> None:
         """Render one pending change or advance the animation using elapsed time."""
         nonlocal seconds, previous, timer
         timer = None
-        if not (show_waves and playing):
+        if not (view == "waves" and playing):
             update()
             return
         now = monotonic()
@@ -134,24 +140,37 @@ def main() -> None:
         if timer is not None:
             root.after_cancel(timer)
             timer = None
-        playback.configure(text="Pause" if playing else "Resume",
-                           state="normal" if show_waves else "disabled")
-        switch.configure(text="Intensity graph" if show_waves else "Wave animation")
+        if view == "waves":
+            playback.configure(text="Pause" if playing else "Resume", state="normal")
+        switch.configure(text="Intensity graph" if view == "waves" else "Wave animation")
+        photons.configure(text="Intensity graph" if view == "photons" else "Photon hits")
         update()
-        if show_waves and playing:
+        if view == "waves" and playing:
             previous = monotonic()
             timer = root.after(24, tick)
 
-    def toggle_playback() -> None:
-        """Pause or resume the moving crests without changing their phase."""
-        nonlocal playing
-        playing = not playing
-        refresh_playback()
+    def playback_or_probe() -> None:
+        """Control the wave clock or pin a static view to the first dark band."""
+        nonlocal playing, probe
+        if view == "waves":
+            playing = not playing
+            refresh_playback()
+        else:
+            minimum = settings().first_minimum()
+            if minimum is not None:
+                probe = minimum
+                update()
 
     def toggle_view() -> None:
-        """Switch between the wave diagram and graph while retaining the probe."""
-        nonlocal show_waves
-        show_waves = not show_waves
+        """Return to the wave diagram or inspect its intensity graph."""
+        nonlocal view
+        view = "intensity" if view == "waves" else "waves"
+        refresh_playback()
+
+    def toggle_photons() -> None:
+        """Compare a seeded exposure with the intensity at the same probe."""
+        nonlocal view
+        view = "intensity" if view == "photons" else "photons"
         refresh_playback()
 
     def select_model(use_ideal: bool) -> None:
@@ -189,7 +208,7 @@ def main() -> None:
         """Pin the probe at the nearest sample, clamping drags to the screen."""
         nonlocal probe
         x, y = viewport.frame_point(event.x, event.y)
-        probe = probe_at(y) if show_waves else min(WIDTH, max(0, x - LEFT))
+        probe = probe_at(y) if view == "waves" else min(WIDTH, max(0, x - LEFT))
         update()
 
     def reset() -> None:
@@ -209,18 +228,22 @@ def main() -> None:
     toolbar = tk.Frame(root, bg=BACKGROUND)
     toolbar.grid(row=3, column=0, columnspan=3, sticky="ew", padx=8)
     style = dict(bg="#234456", fg=TEXT, activebackground="#319f98", relief="flat")
-    playback = tk.Button(toolbar, command=toggle_playback, **style)
+    playback = tk.Button(toolbar, command=playback_or_probe, **style)
     switch = tk.Button(toolbar, command=toggle_view, **style)
     reset_button = tk.Button(toolbar, text="Reset experiment", command=reset, **style)
-    model = tk.Button(root, command=toggle_model, width=17, **style)
-    model.grid(row=2, column=2)
+    options = tk.Frame(root, bg=BACKGROUND)
+    options.grid(row=2, column=2)
+    model = tk.Button(options, command=toggle_model, width=17, **style)
+    model.grid(row=0, column=0)
     upper_button = tk.Button(toolbar, command=toggle_upper, **style)
     lower_button = tk.Button(toolbar, command=toggle_lower, **style)
     actions = (playback, switch, upper_button, lower_button, reset_button)
     for column, button in enumerate(actions):
         toolbar.columnconfigure(column, weight=1, uniform="actions")
         button.grid(row=0, column=column, sticky="ew", padx=4)
-    buttons = (*actions, model)
+    photons = tk.Button(options, command=toggle_photons, width=17, **style)
+    photons.grid(row=1, column=0)
+    buttons = (*actions, model, photons)
     size = 14
     resize_controls(sliders, buttons, size)
     root.bind("<Configure>", fit_controls)

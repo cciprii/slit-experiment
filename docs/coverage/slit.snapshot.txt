@@ -1,0 +1,76 @@
+    1: """Draw a repeatable photon exposure and inspect a small region of the screen."""
+
+    1: from functools import lru_cache
+    1: from random import Random
+
+    1: from PIL import Image, ImageDraw, ImageFont
+
+    1: from .detector import BACKGROUND, FRAME_SIZE, LEFT, MUTED, TEXT, WIDTH
+    1: from .experiment import Experiment, HALF_SCREEN_MM, SAMPLES_PER_MM
+    1: from .photons import PhotonSampler
+
+    1: SEED = 42
+    1: DETECTIONS = 10_000
+    1: TOP, BOTTOM = 65, 238
+    1: TEAL = "#74ebdc"
+    1: AMBER = "#ffca70"
+
+
+    2: @lru_cache(maxsize=2)
+    2: def _exposure(setup: Experiment) -> tuple[Image.Image, tuple[int, ...]]:
+           """Cache the unmarked image and exact counts so moving the probe adds no hits."""
+    8:     hits = PhotonSampler(setup.profile(), SEED).expose(DETECTIONS)
+    8:     image = Image.new("RGB", FRAME_SIZE, BACKGROUND)
+    8:     draw = ImageDraw.Draw(image)
+    8:     label = ImageFont.load_default(size=15)
+    8:     title = ImageFont.load_default(size=22)
+    8:     draw.text((LEFT, 21), f"{setup.slit_status}   /   Photon hits", TEXT, font=title)
+   16:     draw.text((LEFT + WIDTH, 26), f"{len(hits):,} detections      Seed {SEED}",
+    8:               TEAL, font=label, anchor="ra")
+    8:     draw.rectangle((LEFT, TOP, LEFT + WIDTH, BOTTOM), fill="#050c14")
+    8:     counts = [0] * (WIDTH + 1)
+           # Vertical scatter only separates marks. It must never affect the optical draws.
+    8:     rows = Random(0)
+60008:     for index in hits:
+60000:         counts[index] += 1
+60000:         draw.point((LEFT + index, rows.randint(TOP, BOTTOM)), TEAL)
+   96:     for mm in range(-HALF_SCREEN_MM, HALF_SCREEN_MM + 1, 2):
+   88:         x = LEFT + (HALF_SCREEN_MM + mm) * SAMPLES_PER_MM
+   88:         draw.line((x, BOTTOM + 1, x, BOTTOM + 7), MUTED)
+   88:         draw.text((x, BOTTOM + 20), str(mm), MUTED, font=label, anchor="mm")
+   16:     draw.text((LEFT + WIDTH // 2, 285), "Detector position (mm)", TEXT,
+    8:               font=label, anchor="mm")
+    8:     return image, tuple(counts)
+
+
+    1: def render_snapshot(setup: Experiment, probe: int = WIDTH // 2) -> Image.Image:
+           """Mark the probe and count hits within 0.100 mm, clipped to the detector."""
+   31:     if type(probe) is not int or not 0 <= probe <= WIDTH:
+    5:         raise ValueError("Choose a sample on the detector.")
+   26:     exposure, counts = _exposure(setup)
+   26:     image = exposure.copy()
+   26:     draw = ImageDraw.Draw(image)
+   26:     label = ImageFont.load_default(size=15)
+   26:     title = ImageFont.load_default(size=21)
+   26:     radius = SAMPLES_PER_MM // 10
+   26:     start, end = max(0, probe - radius), min(WIDTH, probe + radius)
+   26:     x = LEFT + probe
+   26:     draw.rectangle((LEFT + start - 1, TOP - 1, LEFT + end + 1, BOTTOM + 1), outline=AMBER)
+   26:     draw.polygon([(x - 5, TOP - 9), (x + 5, TOP - 9), (x, TOP - 2)], fill=AMBER)
+   26:     draw.line((LEFT, 308, LEFT + WIDTH, 308), "#344457")
+   26:     position = probe / SAMPLES_PER_MM - HALF_SCREEN_MM
+   26:     local = counts[start:end + 1]
+   26:     draw.text((LEFT, 326), f"Probe   {position:+.3f} mm", AMBER, font=title)
+   26:     draw.text((LEFT, 360), f"{sum(local):,} hits across {len(local)} samples", TEXT, font=label)
+   26:     draw.text((LEFT, 386), f"At the probe   {counts[probe]:,} hits", MUTED, font=label)
+           # Keep the probe centred in the detail view even at either detector edge.
+   26:     scale = 45 / max(50, max(counts))
+  244:     for index in range(start, end + 1):
+  218:         centre = LEFT + WIDTH - 212 + (index - probe) * 47
+  218:         color = AMBER if index == probe else TEAL
+  218:         height = max(1, round(counts[index] * scale)) if counts[index] else 0
+  218:         if height:
+  133:             draw.rectangle((centre - 14, 396 - height, centre + 14, 395), fill=color)
+  218:         draw.text((centre, 390 - height), str(counts[index]), color, font=label, anchor="mb")
+   26:     draw.line((LEFT + WIDTH - 424, 396, LEFT + WIDTH, 396), MUTED)
+   26:     return image
