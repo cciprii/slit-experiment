@@ -57,7 +57,7 @@ determines the brightness on the screen.
   slider. **Use finite slits** restores the physical model. The probe stays
   in place so you can compare the two readings directly.
 - **Intensity graph** displays the same detector horizontally for precise
-  measurements. **Wave animation** brings back the apparatus. Both views keep
+  measurements. **Wave animation** brings back the apparatus. All views keep
   the settings and probe position.
 - **Reset experiment** opens both slits, restores the finite-slit defaults,
   centres the probe and restarts the wave phase. It preserves the current
@@ -67,8 +67,8 @@ The animation slows the optical oscillations so the wavefronts are visible.
 
 ## Can closing a slit make a dark spot brighter?
 
-1. Reset the experiment. Choose **Intensity graph** and drag the probe to
-   **+1.500 mm**. Leave it there for the rest of the comparison.
+1. Reset the experiment. Choose **Intensity graph** and click **Find dark band**.
+   The probe moves to **+1.500 mm**. Leave it there for the comparison.
 2. Click **Close lower slit**. The upper opening alone now lights the same
    spot. The solid teal curve follows the open slit. The dashed curve shows
    what both slits would produce at the current settings.
@@ -92,9 +92,46 @@ the intensity to a quarter of its previous value.
 
 ![Four shutter settings with the probe pinned at +1.500 mm](docs/shutters.gif)
 
+## Count photon hits at the dark band
+
+1. Choose **Reset experiment**, **Photon hits**, then **Find dark band**.
+   The amber box marks the first minimum to the right of centre and its
+   neighbours. Before changing the shutters, predict what will happen to
+   the count if you close one slit.
+2. Click **Close lower slit**. Compare the counts at the same position.
+   Click **Close upper slit** to block both paths, then reopen each slit.
+3. Drag horizontally to inspect a different region. The amber bar counts
+   hits at the probe itself. The other bars show individual samples up to
+   0.100 mm on either side. At a detector edge the box covers fewer samples.
+4. Switch to **Intensity graph** to check the wave prediction. **Find dark
+   band** works with both slits open in either static view. If you change
+   a slider, the probe stays put until you move it or find the minimum again.
+
+With the default settings and seed 42, you can reproduce these counts.
+
+| Openings | At +1.500 mm | From +1.400 to +1.600 mm | Total detections |
+| --- | ---: | ---: | ---: |
+| Both | 0 | 3 | 10,000 |
+| Upper only | 19 | 217 | 10,000 |
+| Neither | 0 | 0 | 0 |
+| Lower only | 16 | 205 | 10,000 |
+
+![Photon detections at the same dark band with both slits open and with only the upper slit open](docs/photons.png)
+
+Each snapshot samples a fixed number of **detected** photons. The probability
+of landing at a sample is its intensity divided by the sum of all 801
+intensities. This compares the shape of the patterns at equal counts. It
+doesn't measure how long it takes to collect those photons. With both slits
+closed, the detector stays empty.
+
+The seed fixes the random sequence. Restoring the same settings reproduces
+the same hits. Only the horizontal coordinate is calculated from the wave
+model. Vertical scatter separates the dots for display. Overlapping dots
+still count as separate detections in the readout.
+
 ## Resize the window
 
-Drag a corner or maximize the window. The animation and graph stay centred
+Drag a corner or maximize the window. All three views stay centred
 and keep their proportions. Extra space appears at the sides or above and
 below the image. Labels, buttons, slider handles and tracks resize together.
 Tracks stop growing at 420 pixels to keep the full range within easy reach.
@@ -184,18 +221,22 @@ Teal brightness represents relative intensity at every wavelength.
   magnitude, plus the numerical integration for finite openings.
 - [Experiment](slit/experiment.py) validates integer inputs, handles units
   and computes the detector profile independently of the window.
+- [Photon sampling](slit/photons.py) adds up the relative weights and finds
+  the first cumulative probability above each random draw. A zero-weight
+  position has no interval to select.
 - [Presentation](slit/desktop.py) binds Tkinter events to the
-  [wave animation](slit/animation.py) and [intensity graph](slit/detector.py).
+  [wave animation](slit/animation.py), [intensity graph](slit/detector.py) and
+  [photon snapshot](slit/snapshot.py).
 
 Run these from the project root using the same interpreter as the app.
 
 ```bash
-python3 -m unittest -v tests.test_waves
+python3 -m unittest -v tests.test_waves tests.test_photons
 python3 -m unittest -v
 python3 reports.py
 ```
 
-The first command tests the math alone. The second runs the full unit and
+The first command tests the wave math and photon sampler. The second runs the full unit and
 integration suite. The last reruns the tests, rebuilds the [line coverage
 report](docs/coverage.md), [API reference](docs/api.md), animation preview and detector images,
 and fails below 99% application line coverage. Python's standard `trace`

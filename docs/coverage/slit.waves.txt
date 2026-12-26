@@ -13,21 +13,21 @@
 
     1:     def __post_init__(self) -> None:
                """Reject undefined components before they contaminate an intensity."""
-65586:         if not (isfinite(self.real) and isfinite(self.imag)):
+68249:         if not (isfinite(self.real) and isfinite(self.imag)):
     7:             raise ValueError("Both amplitude components must be finite.")
 
     2:     @classmethod
     2:     def unit(cls, phase: float) -> "Amplitude":
                """Create a wave of unit magnitude at the given phase in radians."""
-22259:         return cls(cos(phase), sin(phase))
+23319:         return cls(cos(phase), sin(phase))
 
     1:     def __add__(self, other: "Amplitude") -> "Amplitude":
                """Superpose two waves by adding their components."""
-12820:         return Amplitude(self.real + other.real, self.imag + other.imag)
+13621:         return Amplitude(self.real + other.real, self.imag + other.imag)
 
     1:     def intensity(self) -> float:
                """Return the squared magnitude of this amplitude."""
-43319:         return self.real**2 + self.imag**2
+44922:         return self.real**2 + self.imag**2
 
 
     7: def fresnel_profile(wavelength: float, separation: float, width: float,
@@ -42,38 +42,38 @@
            With only the upper opening, retain the complete phase at all 2*radius+1
            detector samples. Positive detector coordinates point towards the upper slit.
            """
-   83:     lengths = (wavelength, separation, width, source, screen, step)
-  648:     if not all(isfinite(value) and value > 0 for value in lengths) or width >= separation:
+   85:     lengths = (wavelength, separation, width, source, screen, step)
+  664:     if not all(isfinite(value) and value > 0 for value in lengths) or width >= separation:
     6:         raise ValueError("Lengths must be positive and the two slits must be distinct.")
-   77:     if type(radius) is not int or radius < 0:
+   79:     if type(radius) is not int or radius < 0:
     3:         raise ValueError("Sample radius must be a nonnegative integer.")
-   74:     if type(upper_only) is not bool:
+   76:     if type(upper_only) is not bool:
     1:         raise ValueError("The upper-only flag must be a boolean.")
 
            # Composite Simpson weights integrate the opening centred at +separation/2.
-   73:     intervals = 128
-   73:     curvature = pi / wavelength * (1 / source + 1 / screen)
-   73:     phase_step = tau * step / (wavelength * screen)
-   73:     samples = []
- 9490:     for i in range(intervals + 1):
- 9417:         u = separation / 2 + width * (i / intervals - 0.5)
- 9417:         weight = 1 if i in (0, intervals) else (4 if i % 2 else 2)
- 9417:         wave = Amplitude.unit(curvature * u * u)
- 9417:         samples.append((phase_step * u, weight * wave.real, weight * wave.imag))
+   75:     intervals = 128
+   75:     curvature = pi / wavelength * (1 / source + 1 / screen)
+   75:     phase_step = tau * step / (wavelength * screen)
+   75:     samples = []
+ 9750:     for i in range(intervals + 1):
+ 9675:         u = separation / 2 + width * (i / intervals - 0.5)
+ 9675:         weight = 1 if i in (0, intervals) else (4 if i % 2 else 2)
+ 9675:         wave = Amplitude.unit(curvature * u * u)
+ 9675:         samples.append((phase_step * u, weight * wave.real, weight * wave.imag))
 
-   73:     values = []
-   73:     divisor = (6 if upper_only else 3) * intervals
-30572:     for index in range(-radius if upper_only else 0, radius + 1):
-30499:         real = imag = 0.0
-3964870:         for phase, re, im in samples:
-3934371:             angle = index * phase
-3934371:             factor = cos(angle)
-3934371:             real += factor * re
-3934371:             imag += factor * im
-3934371:             if upper_only:
+   75:     values = []
+   75:     divisor = (6 if upper_only else 3) * intervals
+31376:     for index in range(-radius if upper_only else 0, radius + 1):
+31301:         real = imag = 0.0
+4069130:         for phase, re, im in samples:
+4037829:             angle = index * phase
+4037829:             factor = cos(angle)
+4037829:             real += factor * re
+4037829:             imag += factor * im
+4037829:             if upper_only:
                        # Multiply by exp(-i*angle). With two slits the sine terms cancel.
 726786:                 quadrature = sin(angle)
 726786:                 real += quadrature * im
 726786:                 imag -= quadrature * re
-30499:         values.append(Amplitude(real / divisor, imag / divisor).intensity())
-   73:     return tuple(values if upper_only else values[:0:-1] + values)
+31301:         values.append(Amplitude(real / divisor, imag / divisor).intensity())
+   75:     return tuple(values if upper_only else values[:0:-1] + values)
