@@ -3,12 +3,21 @@
 import math
 import unittest
 from itertools import product
+from unittest.mock import patch
 
 from slit.experiment import Experiment
 
 
 class ExperimentTests(unittest.TestCase):
     """Check the detector profile against known physical predictions."""
+
+    def test_find_first_minimum(self):
+        """Use actual profile minima and ignore single slits or a featureless screen."""
+        self.assertEqual(Experiment().first_minimum(), 460)
+        self.assertEqual(Experiment(ideal=True, distance_cm=75).first_minimum(), 430)
+        self.assertIsNone(Experiment(upper_open=False).first_minimum())
+        with patch.object(Experiment, "profile", return_value=(1, 1, 1, 1, 1)):
+            self.assertIsNone(Experiment().first_minimum())
 
     def test_ideal_maxima_and_minima(self):
         """Verify symmetry, fringe spacing and intensity at known positions."""

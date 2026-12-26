@@ -9,6 +9,7 @@ from unittest.mock import MagicMock, patch
 from slit.animation import render_waves
 from slit.detector import render
 from slit.experiment import Experiment
+from slit.snapshot import render_snapshot
 
 
 def keep_image(image):
@@ -37,6 +38,23 @@ class DesktopTests(unittest.TestCase):
         for index in (-1, 801, 1.5, None, False):
             with self.assertRaises(ValueError):
                 render(Experiment(), index)
+            with self.assertRaises(ValueError):
+                render_snapshot(Experiment(), index)
+
+    def test_photon_snapshot_pixels(self):
+        """Check fixed hits, the amber probe bar and the empty detector independently."""
+        setup = Experiment()
+        first = render_snapshot(setup, 460)
+        moved = render_snapshot(setup, 400)
+        region = (60, 65, 430, 239)
+        self.assertEqual(first.crop(region), moved.crop(region))
+        self.assertGreater(len(first.crop(region).getcolors()), 1)
+        self.assertEqual(first, render_snapshot(setup, 460))
+        single = render_snapshot(Experiment(lower_open=False), 460)
+        self.assertEqual(single.getpixel((648, 395)), (255, 202, 112))
+        self.assertNotEqual(first.getpixel((648, 395)), (255, 202, 112))
+        dark = render_snapshot(Experiment(upper_open=False, lower_open=False), 460)
+        self.assertEqual(len(dark.crop(region).getcolors()), 1)
 
     def test_graph_compares_single_slit_against_both(self):
         """Check that the reference keeps the original peak and the live trace drops."""
@@ -68,18 +86,65 @@ class InteractionTests(unittest.TestCase):
         self.playback = MagicMock()
         self.upper, self.lower = MagicMock(), MagicMock()
         button.side_effect = [self.playback, MagicMock(), MagicMock(), MagicMock(),
-                              self.upper, self.lower]
+                              self.upper, self.lower, MagicMock()]
         runpy.run_module("slit", run_name="__main__")
         self.window.mainloop.assert_called_once()
         self.events = dict(call.args for call in self.display.bind.call_args_list)
-        (self.pause, self.change_view, self.restore, self.toggle_model,
-         self.toggle_upper, self.toggle_lower) = [
+        (self.playback_action, self.change_view, self.restore, self.toggle_model,
+         self.toggle_upper, self.toggle_lower, self.toggle_photons) = [
             call.kwargs["command"] for call in button.call_args_list
         ]
 
+    def test_photon_comparison(self):
+        """Pin the minimum, change shutters and inspect the same sample in each view."""
+        self.toggle_photons()
+        self.window.after_cancel.assert_called_once()
+        self.assertEqual(self.display.image, render_snapshot(Experiment()))
+        self.playback.configure.assert_called_with(text="Find dark band", state="normal")
+        self.playback_action()  # The same button selects the first minimum in static views.
+        self.assertEqual(self.display.image, render_snapshot(Experiment(), 460))
+        self.toggle_lower()
+        self.playback.configure.assert_called_with(text="Find dark band", state="disabled")
+        self.assertEqual(self.display.image, render_snapshot(Experiment(lower_open=False), 460))
+        self.toggle_upper()
+        closed = Experiment(upper_open=False, lower_open=False)
+        self.assertEqual(self.display.image, render_snapshot(closed, 460))
+        self.toggle_photons()
+        self.assertEqual(self.display.image, render(closed, 460))
+        self.toggle_lower()
+        self.toggle_upper()
+        self.toggle_photons()
+        self.assertEqual(self.display.image, render_snapshot(Experiment(), 460))
+        self.change_view()
+        self.assertEqual(self.display.image, render_waves(Experiment(), 0, 460))
+        self.assertEqual(self.window.after.call_count, 2)
+
+    def test_snapshot_settings_and_probe(self):
+        """Keep the original probe until the user explicitly selects a new minimum."""
+        self.playback_action()
+        self.change_view()
+        self.playback_action()
+        self.assertEqual(self.display.image, render(Experiment(), 460))
+        self.toggle_photons()
+        slider = self.sliders[2]
+        slider.set(75)
+        slider.configure.call_args.kwargs["command"]("75")
+        self.window.after.call_args.args[1]()
+        setup = Experiment(distance_cm=75)
+        self.assertEqual(self.display.image, render_snapshot(setup, 460))
+        self.playback_action()
+        self.assertEqual(self.display.image, render_snapshot(setup, 430))
+        for x, index in ((0, 0), (999, 800)):
+            self.events["<B1-Motion>"](SimpleNamespace(x=x, y=100))
+            self.assertEqual(self.display.image, render_snapshot(setup, index))
+        self.restore()
+        self.assertEqual(self.display.image, render_snapshot(Experiment()))
+        self.change_view()
+        self.playback.configure.assert_called_with(text="Resume", state="normal")
+
     def test_shutters_share_the_probe_and_preserve_pause(self):
         """Close either opening across both views and restore the original settings."""
-        self.pause()
+        self.playback_action()
         self.events["<Button-1>"](SimpleNamespace(x=640, y=181))
         self.toggle_lower()
         self.assertEqual(self.lower.configure.call_args.kwargs["text"], "Open lower slit")
@@ -155,7 +220,7 @@ class InteractionTests(unittest.TestCase):
         self.display.itemconfigure.assert_called_once()
         self.window.after.call_args.args[1]()
         self.assertEqual(self.display.image, render_waves(Experiment(620), 0))
-        self.pause()
+        self.playback_action()
         self.window.after.reset_mock()
         self.display.itemconfigure.reset_mock()
         for value in range(619, 519, -1):
@@ -169,7 +234,7 @@ class InteractionTests(unittest.TestCase):
 
     def test_width_limit_and_model_switch(self):
         """Keep openings distinct, retain the probe on comparison and reset the model."""
-        self.pause()
+        self.playback_action()
         self.change_view()
         self.events["<Button-1>"](SimpleNamespace(x=580, y=0))
         separation, width = self.sliders[1], self.sliders[4]
@@ -194,7 +259,7 @@ class InteractionTests(unittest.TestCase):
 
     def test_resize_both_views(self):
         """Keep phase, probe and timers intact through tall, wide and restored sizes."""
-        self.pause()
+        self.playback_action()
         canvas = self.display
         resize = self.events["<Configure>"]
         resize(SimpleNamespace(width=1000, height=800))
@@ -244,7 +309,7 @@ class InteractionTests(unittest.TestCase):
         self.window.after.call_args.args[1]()
         moving = render_waves(Experiment(), 0.125)
         self.assertEqual(self.display.image, moving)
-        self.pause()
+        self.playback_action()
         self.window.after_cancel.assert_called_once_with(self.window.after.return_value)
         self.playback.configure.assert_called_with(text="Resume", state="normal")
         self.clock.return_value += 60
@@ -253,9 +318,9 @@ class InteractionTests(unittest.TestCase):
         self.assertEqual(self.window.after.call_count, 2)
         self.change_view()
         self.assertEqual(self.display.image, render(Experiment(), 460))
-        self.playback.configure.assert_called_with(text="Resume", state="disabled")
+        self.playback.configure.assert_called_with(text="Find dark band", state="normal")
         self.change_view()
-        self.pause()
+        self.playback_action()
         self.assertEqual(self.window.after.call_count, 3)
         self.clock.return_value += 0.125
         self.window.after.call_args.args[1]()

@@ -67,6 +67,16 @@ class Experiment:
         """Return the nominal small-angle fringe period λL/d in millimetres."""
         return self.wavelength_nm * self.distance_cm / (100 * self.separation_um)
 
+    def first_minimum(self) -> int | None:
+        """Find the first positive local minimum with both slits open, if visible."""
+        if not (self.upper_open and self.lower_open):
+            return None
+        values = self.profile()
+        for index in range(len(values) // 2 + 1, len(values) - 1):
+            if values[index - 1] > values[index] <= values[index + 1]:
+                return index
+        return None
+
     @lru_cache(maxsize=8)
     def profile(self) -> tuple[float, ...]:
         """Keep both-open normalization for every shutter state, including darkness."""
