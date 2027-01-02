@@ -9,7 +9,9 @@ from unittest.mock import MagicMock, patch
 from slit.animation import render_waves
 from slit.detector import render
 from slit.experiment import Experiment
-from slit.snapshot import render_snapshot
+from slit.controls import positive_number
+from slit.exposure import Exposure
+from slit.snapshot import PhotonScreen, render_snapshot
 
 
 def keep_image(image):
@@ -24,6 +26,24 @@ def slider_value(slider):
 
 class DesktopTests(unittest.TestCase):
     """Check rendering and event handling together."""
+
+    def test_numeric_fields(self):
+        """Accept decimal counts and reject empty, nondecimal and oversized entries."""
+        self.assertEqual(positive_number(" 00010 ", "Target", 10), 10)
+        for text in ("", "0", "1.5", "-2", "11", "⓪", "9" * 5000):
+            with self.assertRaises(ValueError):
+                positive_number(text, "Target", 10)
+
+    def test_incremental_detector(self):
+        """Match a one-shot exposure after successive renders and repeated probes."""
+        run = Exposure(Experiment())
+        screen = PhotonScreen(run)
+        run.add()
+        self.assertEqual(screen.render(200), screen.render(200))
+        run.add(499)
+        screen.render(800)
+        run.add(9500)
+        self.assertEqual(screen.render(460), render_snapshot(Experiment(), 460))
 
     def test_pattern_and_plot_are_aligned(self):
         """Check that the plotted peaks and troughs align with the detector bands."""
@@ -76,6 +96,14 @@ class InteractionTests(unittest.TestCase):
         self.window = self.enterContext(patch("slit.desktop.tk.Tk")).return_value
         self.display = self.enterContext(patch("slit.desktop.tk.Canvas")).return_value
         self.enterContext(patch("slit.desktop.tk.Frame"))
+        self.enterContext(patch("slit.desktop.tk.Label"))
+        self.target_field, self.rate_field = MagicMock(), MagicMock()
+        self.enterContext(patch("slit.desktop.tk.Entry", side_effect=[
+            self.target_field, self.rate_field]))
+        self.target, self.rate = MagicMock(), MagicMock()
+        for value in (self.target, self.rate):
+            value.get.side_effect = partial(slider_value, value)
+        self.enterContext(patch("slit.desktop.tk.StringVar", side_effect=[self.target, self.rate]))
         self.scale = self.enterContext(patch("slit.desktop.tk.Scale", autospec=True))
         button = self.enterContext(patch("slit.desktop.tk.Button"))
         self.enterContext(patch("slit.desktop.ImageTk.PhotoImage", side_effect=keep_image))
@@ -85,62 +113,163 @@ class InteractionTests(unittest.TestCase):
             slider.get.side_effect = partial(slider_value, slider)
         self.playback = MagicMock()
         self.upper, self.lower = MagicMock(), MagicMock()
+        self.play_button = MagicMock()
+        self.step_button = MagicMock()
         button.side_effect = [self.playback, MagicMock(), MagicMock(), MagicMock(),
-                              self.upper, self.lower, MagicMock()]
+                              self.upper, self.lower, MagicMock(), self.step_button,
+                              self.play_button, MagicMock(), MagicMock(), MagicMock()]
         runpy.run_module("slit", run_name="__main__")
         self.window.mainloop.assert_called_once()
         self.events = dict(call.args for call in self.display.bind.call_args_list)
         (self.playback_action, self.change_view, self.restore, self.toggle_model,
-         self.toggle_upper, self.toggle_lower, self.toggle_photons) = [
+         self.toggle_upper, self.toggle_lower, self.toggle_photons,
+         self.step, self.play, self.finish, self.clear, self.new_seed) = [
             call.kwargs["command"] for call in button.call_args_list
         ]
 
     def test_photon_comparison(self):
-        """Pin the minimum, change shutters and inspect the same sample in each view."""
+        """Keep the probe when a shutter or a view changes, clearing obsolete hits."""
         self.toggle_photons()
         self.window.after_cancel.assert_called_once()
-        self.assertEqual(self.display.image, render_snapshot(Experiment()))
-        self.playback.configure.assert_called_with(text="Find dark band", state="normal")
-        self.playback_action()  # The same button selects the first minimum in static views.
+        self.assertEqual(self.display.image, PhotonScreen(Exposure(Experiment())).render())
+        self.playback_action()
+        self.finish()
         self.assertEqual(self.display.image, render_snapshot(Experiment(), 460))
         self.toggle_lower()
         self.playback.configure.assert_called_with(text="Find dark band", state="disabled")
-        self.assertEqual(self.display.image, render_snapshot(Experiment(lower_open=False), 460))
+        single = Experiment(lower_open=False)
+        self.assertEqual(self.display.image, PhotonScreen(Exposure(single)).render(460))
+        self.finish()
+        self.assertEqual(self.display.image, render_snapshot(single, 460))
         self.toggle_upper()
         closed = Experiment(upper_open=False, lower_open=False)
         self.assertEqual(self.display.image, render_snapshot(closed, 460))
+        self.play_button.configure.assert_called_with(text="Play", state="disabled")
+        self.step_button.configure.assert_called_with(state="disabled")
         self.toggle_photons()
         self.assertEqual(self.display.image, render(closed, 460))
         self.toggle_lower()
         self.toggle_upper()
         self.toggle_photons()
-        self.assertEqual(self.display.image, render_snapshot(Experiment(), 460))
+        self.assertEqual(self.display.image, PhotonScreen(Exposure(Experiment())).render(460))
         self.change_view()
         self.assertEqual(self.display.image, render_waves(Experiment(), 0, 460))
         self.assertEqual(self.window.after.call_count, 2)
 
     def test_snapshot_settings_and_probe(self):
-        """Keep the original probe until the user explicitly selects a new minimum."""
+        """Keep the probe when a slider changes and stop an active exposure."""
         self.playback_action()
         self.change_view()
         self.playback_action()
         self.assertEqual(self.display.image, render(Experiment(), 460))
         self.toggle_photons()
+        self.step()
+        self.play()
         slider = self.sliders[2]
         slider.set(75)
         slider.configure.call_args.kwargs["command"]("75")
+        self.clock.return_value += 1
         self.window.after.call_args.args[1]()
         setup = Experiment(distance_cm=75)
-        self.assertEqual(self.display.image, render_snapshot(setup, 460))
+        self.assertEqual(self.display.image, PhotonScreen(Exposure(setup)).render(460))
+        self.play_button.configure.assert_called_with(text="Play", state="normal")
         self.playback_action()
+        self.finish()
         self.assertEqual(self.display.image, render_snapshot(setup, 430))
         for x, index in ((0, 0), (999, 800)):
             self.events["<B1-Motion>"](SimpleNamespace(x=x, y=100))
             self.assertEqual(self.display.image, render_snapshot(setup, index))
         self.restore()
-        self.assertEqual(self.display.image, render_snapshot(Experiment()))
+        self.assertEqual(self.display.image, PhotonScreen(Exposure(Experiment())).render())
         self.change_view()
         self.playback.configure.assert_called_with(text="Resume", state="normal")
+
+    def test_timing_target_and_view_changes(self):
+        """Pause while away, resume at a new rate and stop exactly at the chosen count."""
+        self.toggle_photons()
+        self.target.set("37")
+        self.rate.set("20")
+        self.step()
+        run = Exposure(Experiment(), 37)
+        run.add()
+        self.assertEqual(self.display.image, PhotonScreen(run).render())
+        self.target_field.configure.assert_called_with(state="disabled")
+        self.play()
+        self.step_button.configure.assert_called_with(state="disabled")
+        self.clock.return_value += 0.5
+        self.window.after.call_args.args[1]()
+        run.add(10)
+        self.assertEqual(self.display.image, PhotonScreen(run).render())
+        self.play()
+        self.rate_field.configure.assert_called_with(state="normal")
+        self.clock.return_value += 100
+        self.rate.set("40")
+        self.play()
+        self.clock.return_value += 0.25
+        self.window.after.call_args.args[1]()
+        run.add(10)
+        self.toggle_photons()
+        self.clock.return_value += 10
+        self.toggle_photons()
+        self.assertEqual(self.display.image, PhotonScreen(run).render())
+        self.play_button.configure.assert_called_with(text="Play", state="normal")
+        self.play()
+        self.clock.return_value += 5
+        calls = self.window.after.call_count
+        self.window.after.call_args.args[1]()
+        self.assertEqual(self.window.after.call_count, calls)
+        run.add(16)
+        self.assertEqual(self.display.image, PhotonScreen(run).render())
+        self.play_button.configure.assert_called_with(text="Play", state="disabled")
+        self.clear()
+        self.target_field.configure.assert_called_with(state="normal")
+        self.finish()
+        self.assertEqual(self.display.image, PhotonScreen(run).render())
+
+    def test_seed_and_reset(self):
+        """Change only the seed, clear a running exposure and restore the defaults."""
+        self.toggle_photons()
+        self.playback_action()
+        self.target.set("17")
+        self.rate.set("55")
+        self.play()
+        with patch("slit.desktop.randrange", return_value=8):
+            self.new_seed()
+        run = Exposure(Experiment(), 17, 50)
+        self.assertEqual(self.display.image, PhotonScreen(run).render(460))
+        self.finish()
+        run.add(17)
+        self.assertEqual(self.display.image, PhotonScreen(run).render(460))
+        self.toggle_model()
+        ideal = Exposure(Experiment(ideal=True), 17, 50)
+        self.assertEqual(self.display.image, PhotonScreen(ideal).render(460))
+        self.restore()
+        self.assertEqual((self.target.get(), self.rate.get()), ("10000", "1000"))
+        self.finish()
+        self.assertEqual(self.display.image, render_snapshot(Experiment()))
+
+    def test_invalid_inputs_and_recovery(self):
+        """Reject invalid fields before starting and keep already recorded hits."""
+        self.toggle_photons()
+        self.target.set("100001")
+        self.step()
+        blank = PhotonScreen(Exposure(Experiment()))
+        self.assertEqual(self.display.image, blank.render(
+            message="Target must be a whole number from 1 to 100,000."))
+        self.target.set("10")
+        self.step()
+        self.rate.set("invalid")
+        self.play()
+        run = Exposure(Experiment(), 10)
+        run.add()
+        self.assertEqual(self.display.image, PhotonScreen(run).render(
+            message="Rate must be a whole number from 1 to 10,000."))
+        self.rate.set("2")
+        self.play()
+        self.assertEqual(self.display.image, PhotonScreen(run).render())
+        self.finish()
+        run.add(9)
+        self.assertEqual(self.display.image, PhotonScreen(run).render())
 
     def test_shutters_share_the_probe_and_preserve_pause(self):
         """Close either opening across both views and restore the original settings."""
