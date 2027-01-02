@@ -24,16 +24,16 @@
 
     1: def bench_positions(setup: Experiment) -> tuple[int, int]:
            """Place source and screen independently, measured from the fixed barrier."""
-  179:     source = PLATE_X - round(setup.source_cm * PIXELS_PER_CM)
-  179:     screen = PLATE_X + round(setup.distance_cm * PIXELS_PER_CM)
-  179:     return source, screen
+  182:     source = PLATE_X - round(setup.source_cm * PIXELS_PER_CM)
+  182:     screen = PLATE_X + round(setup.distance_cm * PIXELS_PER_CM)
+  182:     return source, screen
 
 
     1: def plate_geometry(setup: Experiment) -> tuple[int, int]:
            """Magnify the transverse slit spacing and width, returning half-sizes in pixels."""
-   85:     half_gap = round(setup.separation_um / 7)
-   85:     half_width = 2 if setup.ideal else min(half_gap - 2, max(3, round(setup.slit_width_um / 7)))
-   85:     return half_gap, half_width
+   88:     half_gap = round(setup.separation_um / 7)
+   88:     half_width = 2 if setup.ideal else min(half_gap - 2, max(3, round(setup.slit_width_um / 7)))
+   88:     return half_gap, half_width
 
 
     1: def _ruler(draw: ImageDraw.ImageDraw, setup: Experiment) -> None:
@@ -91,66 +91,66 @@
     6: def _crests(draw: ImageDraw.ImageDraw, x: int, y: int, angles: tuple[float, float],
     5:             offset: float, pitch: float, extent: float, color: str) -> None:
            """Draw successive crests in a forward-facing cone, spaced by one wavelength."""
-  209:     radius = offset % pitch
- 2416:     while radius < extent:
- 4414:         bounds = ((x - radius) * SCALE, (y - radius) * SCALE,
- 2207:                   (x + radius) * SCALE, (y + radius) * SCALE)
- 2207:         draw.arc(bounds, *angles, fill=color, width=5)
- 2207:         radius += pitch
+  218:     radius = offset % pitch
+ 2521:     while radius < extent:
+ 4606:         bounds = ((x - radius) * SCALE, (y - radius) * SCALE,
+ 2303:                   (x + radius) * SCALE, (y + radius) * SCALE)
+ 2303:         draw.arc(bounds, *angles, fill=color, width=5)
+ 2303:         radius += pitch
 
 
     1: def render_waves(setup: Experiment, seconds: float, probe: int = WIDTH // 2) -> Image.Image:
            """Render a frame at a nonnegative simulation time with the given probe sample."""
-   85:     if type(seconds) not in (int, float) or not isfinite(seconds) or seconds < 0:
+   88:     if type(seconds) not in (int, float) or not isfinite(seconds) or seconds < 0:
     5:         raise ValueError("Elapsed time must be finite and nonnegative.")
-   80:     if type(probe) is not int or not 0 <= probe <= WIDTH:
+   83:     if type(probe) is not int or not 0 <= probe <= WIDTH:
     4:         raise ValueError("Choose a sample on the detector.")
-   76:     image = _apparatus(setup, probe).copy()
-   76:     source, screen = bench_positions(setup)
-   76:     half_gap, half_width = plate_geometry(setup)
-   76:     pitch = setup.wavelength_nm / NM_PER_PIXEL
-   76:     travel = SPEED * seconds
-   76:     source_path = hypot(PLATE_X - source, half_gap)
-   76:     field = Image.new("RGB", (screen * SCALE, (BOTTOM - TOP) * SCALE), BACKGROUND)
-   76:     wave = ImageDraw.Draw(field)
-   76:     mid = CENTRE - TOP
-   76:     angle = degrees(atan2(half_gap + half_width + 12, PLATE_X - source))
-  228:     for sign in (-1, 1):
-  152:         end_y = mid + sign * half_gap
-  304:         wave.line((source * SCALE, mid * SCALE, PLATE_X * SCALE, end_y * SCALE),
-  152:                   fill="#44647a", width=SCALE)
-   76:     _crests(wave, source, mid, (-angle, angle), travel, pitch, source_path + 20, "#71d9de")
-   76:     wave.rectangle((PLATE_X * SCALE, 0, field.width, field.height), BACKGROUND)
-  304:     for sign, color, opened in ((-1, "#76ead6", setup.upper_open),
-   76:                                 (1, "#78baff", setup.lower_open)):
-  152:         if not opened:
+   79:     image = _apparatus(setup, probe).copy()
+   79:     source, screen = bench_positions(setup)
+   79:     half_gap, half_width = plate_geometry(setup)
+   79:     pitch = setup.wavelength_nm / NM_PER_PIXEL
+   79:     travel = SPEED * seconds
+   79:     source_path = hypot(PLATE_X - source, half_gap)
+   79:     field = Image.new("RGB", (screen * SCALE, (BOTTOM - TOP) * SCALE), BACKGROUND)
+   79:     wave = ImageDraw.Draw(field)
+   79:     mid = CENTRE - TOP
+   79:     angle = degrees(atan2(half_gap + half_width + 12, PLATE_X - source))
+  237:     for sign in (-1, 1):
+  158:         end_y = mid + sign * half_gap
+  316:         wave.line((source * SCALE, mid * SCALE, PLATE_X * SCALE, end_y * SCALE),
+  158:                   fill="#44647a", width=SCALE)
+   79:     _crests(wave, source, mid, (-angle, angle), travel, pitch, source_path + 20, "#71d9de")
+   79:     wave.rectangle((PLATE_X * SCALE, 0, field.width, field.height), BACKGROUND)
+  316:     for sign, color, opened in ((-1, "#76ead6", setup.upper_open),
+   79:                                 (1, "#78baff", setup.lower_open)):
+  158:         if not opened:
    19:             continue
-  133:         y = mid + sign * half_gap
-  266:         angles = (degrees(atan2(-y, screen - PLATE_X)),
-  133:                   degrees(atan2(2 * mid - y, screen - PLATE_X)))
-  266:         _crests(wave, PLATE_X, y, angles, travel - source_path, pitch,
-  133:                 hypot(screen - PLATE_X, mid + half_gap), color)
-   76:     image.paste(field.resize((screen, BOTTOM - TOP), Image.Resampling.BILINEAR), (0, TOP))
+  139:         y = mid + sign * half_gap
+  278:         angles = (degrees(atan2(-y, screen - PLATE_X)),
+  139:                   degrees(atan2(2 * mid - y, screen - PLATE_X)))
+  278:         _crests(wave, PLATE_X, y, angles, travel - source_path, pitch,
+  139:                 hypot(screen - PLATE_X, mid + half_gap), color)
+   79:     image.paste(field.resize((screen, BOTTOM - TOP), Image.Resampling.BILINEAR), (0, TOP))
 
-   76:     draw = ImageDraw.Draw(image)
-   76:     slit_a, slit_b = CENTRE - half_gap, CENTRE + half_gap
-  380:     for start, end in ((TOP + 10, slit_a - half_width),
-   76:                        (slit_a + half_width, slit_b - half_width),
-   76:                        (slit_b + half_width, BOTTOM - 10)):
-  228:         draw.rounded_rectangle((PLATE_X - 4, start, PLATE_X + 4, end), 2, "#98adc0")
-  228:     for y, opened in ((slit_a, setup.upper_open), (slit_b, setup.lower_open)):
-  152:         if not opened:
+   79:     draw = ImageDraw.Draw(image)
+   79:     slit_a, slit_b = CENTRE - half_gap, CENTRE + half_gap
+  395:     for start, end in ((TOP + 10, slit_a - half_width),
+   79:                        (slit_a + half_width, slit_b - half_width),
+   79:                        (slit_b + half_width, BOTTOM - 10)):
+  237:         draw.rounded_rectangle((PLATE_X - 4, start, PLATE_X + 4, end), 2, "#98adc0")
+  237:     for y, opened in ((slit_a, setup.upper_open), (slit_b, setup.lower_open)):
+  158:         if not opened:
    38:             draw.rectangle((PLATE_X - 6, y - half_width, PLATE_X + 6, y + half_width),
    19:                            fill="#ff996d")
-   76:     draw.rounded_rectangle((screen - 4, TOP, screen + 3, BOTTOM), 2, "#98adc0")
-   76:     draw.rounded_rectangle((source - 15, CENTRE - 43, source - 5, CENTRE + 43), 3, "#98adc0")
-   76:     draw.ellipse((source - 7, CENTRE - 7, source + 7, CENTRE + 7), "#74ebdc")
-   76:     draw.ellipse((source - 3, CENTRE - 3, source + 3, CENTRE + 3), TEXT)
-   76:     label = ImageFont.load_default(size=15)
-   76:     if PLATE_X - source < 100:
+   79:     draw.rounded_rectangle((screen - 4, TOP, screen + 3, BOTTOM), 2, "#98adc0")
+   79:     draw.rounded_rectangle((source - 15, CENTRE - 43, source - 5, CENTRE + 43), 3, "#98adc0")
+   79:     draw.ellipse((source - 7, CENTRE - 7, source + 7, CENTRE + 7), "#74ebdc")
+   79:     draw.ellipse((source - 3, CENTRE - 3, source + 3, CENTRE + 3), TEXT)
+   79:     label = ImageFont.load_default(size=15)
+   79:     if PLATE_X - source < 100:
     2:         draw.text((source - 25, CENTRE), "Light source", MUTED, font=label, anchor="rm")
            else:
-   74:         draw.text((source, 363), "Light source", MUTED, font=label, anchor="mm")
-   76:     draw.text((PLATE_X, 363), "Barrier", MUTED, font=label, anchor="mm")
-   76:     draw.text((screen + 50, 363), "Screen (mm)", MUTED, font=label, anchor="mm")
-   76:     return image
+   77:         draw.text((source, 363), "Light source", MUTED, font=label, anchor="mm")
+   79:     draw.text((PLATE_X, 363), "Barrier", MUTED, font=label, anchor="mm")
+   79:     draw.text((screen + 50, 363), "Screen (mm)", MUTED, font=label, anchor="mm")
+   79:     return image

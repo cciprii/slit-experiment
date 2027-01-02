@@ -1,18 +1,21 @@
 """Interactive desktop controls for the double-slit experiment."""
 
 import tkinter as tk
+from functools import partial
+from random import randrange
 from time import monotonic
 
 from PIL import Image, ImageTk
 
 from .animation import probe_at, render_waves
-from .controls import control_size, resize_controls, select_value
+from .controls import control_size, positive_number, resize_controls, select_value
 from .detector import BACKGROUND, FRAME_SIZE, LEFT, TEXT, WIDTH, render
 from .experiment import (
     DISTANCE_CM, SEPARATION_UM, SLIT_WIDTH_UM, SOURCE_CM, WAVELENGTH_NM,
     Experiment, width_limit,
 )
-from .snapshot import render_snapshot
+from .exposure import DEFAULT_RATE, DEFAULT_SEED, DEFAULT_TARGET, MAX_RATE, MAX_TARGET, Exposure
+from .snapshot import PhotonScreen
 from .viewport import Viewport
 
 
@@ -36,6 +39,11 @@ def main() -> None:
     probe = WIDTH // 2
     view = "waves"
     playing = True
+    collecting = False
+    screen = None
+    seed = DEFAULT_SEED
+    rate = DEFAULT_RATE
+    warning = ""
     ideal = False
     upper_open = lower_open = True
     seconds = 0.0
@@ -54,7 +62,7 @@ def main() -> None:
                           orient="horizontal", resolution=1,
                           bg=BACKGROUND, fg=TEXT, troughcolor="#334455",
                           activebackground="#319f98", highlightthickness=0)
-        slider.grid(row=1 + index // 3, column=index % 3)
+        slider.grid(row=2 + index // 3, column=index % 3)
         slider.bind("<Button-1>", select_value)
         sliders.append(slider)
 
@@ -79,7 +87,14 @@ def main() -> None:
             new_size = control_size(event.width, event.height)
             if new_size != size:
                 size = new_size
-                resize_controls(sliders, buttons, size)
+                resize_all()
+
+    def resize_all() -> None:
+        """Scale the optical and photon controls with the same pixel font."""
+        resize_controls(sliders, buttons, size)
+        for widget in fields:
+            widget.configure(font=("DejaVu Sans", -size))
+            widget.grid_configure(pady=(0, size))
 
     def paint() -> None:
         """Display the current frame at the canvas scale without advancing time."""
@@ -101,16 +116,42 @@ def main() -> None:
             resize_pending = True
             display.after_idle(resize)
 
-    def update() -> None:
-        """Render the selected view at its original resolution before scaling."""
+    def sync_setup(setup: Experiment) -> None:
+        """Discard the old detector as soon as the optical settings change."""
+        nonlocal screen, collecting, warning
+        if screen is not None and screen.run.setup != setup:
+            screen = None
+            collecting = False
+            warning = ""
+
+    def photon_frame(setup: Experiment, elapsed: float) -> Image.Image:
+        """Accumulate the current frame and synchronize controls with the detector."""
+        nonlocal screen, collecting
+        if screen is None:
+            screen = PhotonScreen(Exposure(setup, seed=seed))
+        run = screen.run
+        if collecting:
+            run.advance(elapsed, rate)
+            collecting = run.available
+        enabled = "normal" if run.available else "disabled"
+        start.configure(text="Pause" if collecting else "Play", state=enabled)
+        step.configure(state="disabled" if collecting else enabled)
+        finish.configure(state=enabled)
+        target_field.configure(state="disabled" if collecting or run.hits else "normal")
+        rate_field.configure(state="disabled" if collecting else "normal")
+        return screen.render(probe, warning)
+
+    def update(elapsed: float = 0.0) -> None:
+        """Redraw the selected view and advance only an active exposure."""
         nonlocal frame
         setup = settings()
+        sync_setup(setup)
         if view == "waves":
             frame = render_waves(setup, seconds, probe)
         else:
             state = "normal" if setup.first_minimum() is not None else "disabled"
             playback.configure(text="Find dark band", state=state)
-            frame = render_snapshot(setup, probe) if view == "photons" else render(setup, probe)
+            frame = photon_frame(setup, elapsed) if view == "photons" else render(setup, probe)
         paint()
 
     def request_update(_value: str) -> None:
@@ -119,38 +160,81 @@ def main() -> None:
         if timer is None:
             timer = root.after(12, tick)
 
+    def animating() -> bool:
+        """Report whether the visible view needs another frame."""
+        return (view == "waves" and playing) or (view == "photons" and collecting)
+
     def tick() -> None:
-        """Render one pending change or advance the animation using elapsed time."""
+        """Drive waves or photon arrivals from one elapsed-time clock."""
         nonlocal seconds, previous, timer
         timer = None
-        if not (view == "waves" and playing):
-            update()
-            return
         now = monotonic()
-        seconds += now - previous
+        elapsed = now - previous if animating() else 0.0
         previous = now
-        update()
-        # Account for the render time and leave Tk time to process pointer events.
-        render_ms = round(1000 * (monotonic() - now))
-        timer = root.after(max(8, 33 - render_ms), tick)
+        if view == "waves":
+            seconds += elapsed
+        update(elapsed)
+        if animating():
+            render_ms = round(1000 * (monotonic() - now))
+            timer = root.after(max(8, 33 - render_ms), tick)
 
     def refresh_playback() -> None:
-        """Keep exactly one animation timer while the wave view is playing."""
-        nonlocal timer, previous
+        """Restart just the visible clock, excluding time spent paused or away."""
+        nonlocal timer, previous, collecting
         if timer is not None:
             root.after_cancel(timer)
             timer = None
+        if view == "photons":
+            panel.grid()
+        else:
+            collecting = False
+            panel.grid_remove()
         if view == "waves":
             playback.configure(text="Pause" if playing else "Resume", state="normal")
         switch.configure(text="Intensity graph" if view == "waves" else "Wave animation")
         photons.configure(text="Intensity graph" if view == "photons" else "Photon hits")
         update()
-        if view == "waves" and playing:
+        if animating():
             previous = monotonic()
             timer = root.after(24, tick)
 
+    def collect(action: str) -> None:
+        """Start, pause, step or finish the run using validated input fields."""
+        nonlocal collecting, screen, rate, warning
+        warning = ""
+        setup = settings()
+        sync_setup(setup)
+        if action == "play" and collecting:
+            collecting = False
+        else:
+            try:
+                target = positive_number(target_value.get(), "Target", MAX_TARGET)
+                if action == "play":
+                    rate = positive_number(rate_value.get(), "Rate", MAX_RATE)
+            except ValueError as error:
+                warning = str(error)
+                update()
+                return
+            if screen is None or screen.run.target != target:
+                screen = PhotonScreen(Exposure(setup, target, seed))
+            run = screen.run
+            collecting = action == "play" and run.available
+            if not collecting:
+                run.add(1 if action == "step" else run.target)
+        refresh_playback()
+
+    def clear(new_seed: bool = False) -> None:
+        """Stop the exposure, optionally changing the seed while keeping the probe."""
+        nonlocal screen, collecting, seed, warning
+        screen = None
+        collecting = False
+        warning = ""
+        if new_seed:
+            seed = (seed + randrange(1, 1_000_000)) % 1_000_000
+        refresh_playback()
+
     def playback_or_probe() -> None:
-        """Control the wave clock or pin a static view to the first dark band."""
+        """Control the wave clock or pin the detector to the first dark band."""
         nonlocal playing, probe
         if view == "waves":
             playing = not playing
@@ -213,26 +297,29 @@ def main() -> None:
 
     def reset() -> None:
         """Restore the optical defaults and move the probe to the centre."""
-        nonlocal probe, seconds
+        nonlocal probe, seconds, seed
+        seed = DEFAULT_SEED
+        target_value.set(str(DEFAULT_TARGET))
+        rate_value.set(str(DEFAULT_RATE))
         select_model(False)
         set_shutters(True, True)
         probe = WIDTH // 2
         seconds = 0.0
         for slider, (_, _, initial) in zip(sliders, controls):
             slider.set(initial)
-        refresh_playback()
+        clear()
 
     display.bind("<Configure>", request_resize)
     display.bind("<Button-1>", measure)
     display.bind("<B1-Motion>", measure)
     toolbar = tk.Frame(root, bg=BACKGROUND)
-    toolbar.grid(row=3, column=0, columnspan=3, sticky="ew", padx=8)
+    toolbar.grid(row=4, column=0, columnspan=3, sticky="ew", padx=8)
     style = dict(bg="#234456", fg=TEXT, activebackground="#319f98", relief="flat")
     playback = tk.Button(toolbar, command=playback_or_probe, **style)
     switch = tk.Button(toolbar, command=toggle_view, **style)
     reset_button = tk.Button(toolbar, text="Reset experiment", command=reset, **style)
     options = tk.Frame(root, bg=BACKGROUND)
-    options.grid(row=2, column=2)
+    options.grid(row=3, column=2)
     model = tk.Button(options, command=toggle_model, width=17, **style)
     model.grid(row=0, column=0)
     upper_button = tk.Button(toolbar, command=toggle_upper, **style)
@@ -243,9 +330,31 @@ def main() -> None:
         button.grid(row=0, column=column, sticky="ew", padx=4)
     photons = tk.Button(options, command=toggle_photons, width=17, **style)
     photons.grid(row=1, column=0)
-    buttons = (*actions, model, photons)
+    panel = tk.Frame(root, bg=BACKGROUND)
+    panel.grid(row=1, column=0, columnspan=3, sticky="ew", padx=8)
+    target_value, rate_value = tk.StringVar(), tk.StringVar()
+    fields = []
+    for column, name, value in ((0, "Target", target_value), (2, "Hits/s", rate_value)):
+        label = tk.Label(panel, text=name, bg=BACKGROUND, fg=TEXT)
+        label.grid(row=0, column=column, padx=4)
+        field = tk.Entry(panel, textvariable=value, width=7, justify="center",
+                         bg="#234456", fg=TEXT, insertbackground=TEXT, relief="flat",
+                         disabledbackground="#192e3e", disabledforeground="#a8bbce")
+        field.grid(row=0, column=column + 1, padx=4)
+        fields.extend((label, field))
+    _, target_field, _, rate_field = fields
+    step = tk.Button(panel, text="+1 photon", command=partial(collect, "step"), **style)
+    start = tk.Button(panel, command=partial(collect, "play"), **style)
+    finish = tk.Button(panel, text="Finish", command=partial(collect, "finish"), **style)
+    erase = tk.Button(panel, text="Clear", command=clear, **style)
+    shuffle = tk.Button(panel, text="New seed", command=partial(clear, True), **style)
+    exposure_buttons = (step, start, finish, erase, shuffle)
+    for column, button in enumerate(exposure_buttons, start=4):
+        panel.columnconfigure(column, weight=1, uniform="exposure")
+        button.grid(row=0, column=column, sticky="ew", padx=3)
+    buttons = (*actions, model, photons, *exposure_buttons)
     size = 14
-    resize_controls(sliders, buttons, size)
+    resize_all()
     root.bind("<Configure>", fit_controls)
     reset()
     for slider in sliders:

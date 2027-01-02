@@ -13,14 +13,14 @@
 
     1: def resize_controls(sliders: list[tk.Scale], buttons: tuple[tk.Button, ...], size: int) -> None:
            """Grow labels, handles, tracks and buttons together, limiting drag distance."""
-   13:     font = ("DejaVu Sans", -size)  # Negative Tk font sizes are in pixels.
-   78:     for slider in sliders:
-  130:         slider.configure(font=font, width=size, sliderlength=2 * size,
-   65:                          length=min(420, 18 * size))
-   65:         slider.grid_configure(pady=(0, size))
-  104:     for button in buttons:
-   91:         button.configure(font=font, padx=size, pady=size // 2)
-   91:         button.grid_configure(pady=(0, size))
+   16:     font = ("DejaVu Sans", -size)  # Negative Tk font sizes are in pixels.
+   96:     for slider in sliders:
+  160:         slider.configure(font=font, width=size, sliderlength=2 * size,
+   80:                          length=min(420, 18 * size))
+   80:         slider.grid_configure(pady=(0, size))
+  208:     for button in buttons:
+  192:         button.configure(font=font, padx=size, pady=size // 2)
+  192:         button.grid_configure(pady=(0, size))
 
 
     1: def select_value(event: tk.Event) -> None:
@@ -29,3 +29,12 @@
     2:     if slider.identify(event.x, event.y) in ("trough1", "trough2"):
                # Tk's coordinate-aware get accounts for the handle size and end stops.
     1:         slider.set(slider.tk.call(str(slider), "get", event.x, event.y))
+
+
+    1: def positive_number(text: str, name: str, limit: int) -> int:
+           """Parse a bounded decimal field without converting arbitrarily long input."""
+   33:     digits = text.strip().lstrip("0")
+   33:     if (digits.isascii() and digits.isdecimal() and len(digits) <= len(str(limit))
+   26:             and int(digits) <= limit):
+   24:         return int(digits)
+    9:     raise ValueError(f"{name} must be a whole number from 1 to {limit:,}.")

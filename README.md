@@ -60,8 +60,9 @@ determines the brightness on the screen.
   measurements. **Wave animation** brings back the apparatus. All views keep
   the settings and probe position.
 - **Reset experiment** opens both slits, restores the finite-slit defaults,
-  centres the probe and restarts the wave phase. It preserves the current
-  view and pause state.
+  centres the probe and restarts the wave phase. It keeps the current
+  view and wave playback state, clears any photon hits and restores the
+  default target, rate and seed.
 
 The animation slows the optical oscillations so the wavefronts are visible.
 
@@ -92,20 +93,45 @@ the intensity to a quarter of its previous value.
 
 ![Four shutter settings with the probe pinned at +1.500 mm](docs/shutters.gif)
 
+## Watch the interference pattern build up
+
+Choose **Photon hits**. Enter a **Target** of `2500` and set **Hits/s** to
+`500`. Click **+1 photon** to see a single detection, then **Play** to watch
+the bands form. The counter stops at exactly 2,500 hits. The thin teal line
+shows how much of the exposure is complete. A ring marks the latest hit
+during the first 100 detections.
+
+![A single photon grows into a 10,000-hit interference pattern](docs/arrivals.gif)
+
+| Control | How it works |
+| --- | --- |
+| Target | Enter a whole number from 1 to 100,000 before starting. The default is 10,000. Clear the detector to change it after the first hit. |
+| Hits/s | Enter 1 to 10,000 detections per second. The default is 1,000. Pause to change the rate. |
+| +1 photon | Add exactly one hit while stopped. |
+| Play / Pause | Collect hits until the target is reached, or pause and resume the same sequence. |
+| Finish | Add all remaining hits immediately, even during playback. |
+| Clear | Stop and empty the detector. Keep the target, rate, seed, optical settings and probe. |
+| New seed | Clear the detector and start a different random sequence on the next exposure. |
+
+Switching away pauses collection. Return to **Photon hits** and press **Play**
+to resume. Dragging the probe or resizing the window preserves every hit.
+Changing the optics, model or shutters clears the old detections and stops
+collection. With both slits closed, the controls for adding hits are disabled.
+
 ## Count photon hits at the dark band
 
-1. Choose **Reset experiment**, **Photon hits**, then **Find dark band**.
-   The amber box marks the first minimum to the right of centre and its
-   neighbours. Before changing the shutters, predict what will happen to
-   the count if you close one slit.
-2. Click **Close lower slit**. Compare the counts at the same position.
-   Click **Close upper slit** to block both paths, then reopen each slit.
+1. Reset the experiment and open **Photon hits**. Click **Find dark band**,
+   then **Finish**. The amber box marks the first minimum to the right of
+   centre and its neighbours. Predict what will happen if you close one slit.
+2. Click **Close lower slit**, then **Finish** again. Compare the counts at
+   the same position. Close the upper slit too and observe the empty screen.
+   Open either slit and press **Finish** to repeat the measurement.
 3. Drag horizontally to inspect a different region. The amber bar counts
    hits at the probe itself. The other bars show individual samples up to
    0.100 mm on either side. At a detector edge the box covers fewer samples.
 4. Switch to **Intensity graph** to check the wave prediction. **Find dark
-   band** works with both slits open in either static view. If you change
-   a slider, the probe stays put until you move it or find the minimum again.
+   band** works with both slits open in the graph and photon views. Changing
+   a slider keeps the probe fixed until you move it or find the minimum again.
 
 With the default settings and seed 42, you can reproduce these counts.
 
@@ -118,16 +144,15 @@ With the default settings and seed 42, you can reproduce these counts.
 
 ![Photon detections at the same dark band with both slits open and with only the upper slit open](docs/photons.png)
 
-Each snapshot samples a fixed number of **detected** photons. The probability
-of landing at a sample is its intensity divided by the sum of all 801
-intensities. This compares the shape of the patterns at equal counts. It
-doesn't measure how long it takes to collect those photons. With both slits
-closed, the detector stays empty.
+The target counts **detected** photons. The probability of landing at a
+sample is its intensity divided by the sum of all 801 intensities. Choosing
+the same target lets you compare the patterns at equal counts. **Hits/s**
+controls playback speed. It does not predict physical exposure time.
 
-The seed fixes the random sequence. Restoring the same settings reproduces
-the same hits. Only the horizontal coordinate is calculated from the wave
-model. Vertical scatter separates the dots for display. Overlapping dots
-still count as separate detections in the readout.
+The seed fixes the random sequence. With the same settings and seed, stepping,
+playing and finishing all produce the same hits in the same order. Only the
+horizontal coordinate comes from the wave model. Vertical scatter separates
+the dots for display. Overlapping dots still count as separate detections.
 
 ## Resize the window
 
@@ -224,21 +249,23 @@ Teal brightness represents relative intensity at every wavelength.
 - [Photon sampling](slit/photons.py) adds up the relative weights and finds
   the first cumulative probability above each random draw. A zero-weight
   position has no interval to select.
+- [Exposure](slit/exposure.py) keeps one run's detections in arrival order,
+  accumulates per-position counts and carries fractional hits between frames.
 - [Presentation](slit/desktop.py) binds Tkinter events to the
   [wave animation](slit/animation.py), [intensity graph](slit/detector.py) and
-  [photon snapshot](slit/snapshot.py).
+  [live photon detector](slit/snapshot.py).
 
 Run these from the project root using the same interpreter as the app.
 
 ```bash
-python3 -m unittest -v tests.test_waves tests.test_photons
+python3 -m unittest -v tests.test_waves tests.test_photons tests.test_exposure
 python3 -m unittest -v
 python3 reports.py
 ```
 
-The first command tests the wave math and photon sampler. The second runs the full unit and
-integration suite. The last reruns the tests, rebuilds the [line coverage
-report](docs/coverage.md), [API reference](docs/api.md), animation preview and detector images,
+The first command tests the optics, sampler and exposure timing. The second
+runs the full unit and integration suite. The last reruns the tests, rebuilds the [line coverage
+report](docs/coverage.md), [API reference](docs/api.md), animation previews and detector images,
 and fails below 99% application line coverage. Python's standard `trace`
 measures the files under `slit/`. The integration test simulates Tk events
 and checks real rendered images. Use the measurement above to check a live

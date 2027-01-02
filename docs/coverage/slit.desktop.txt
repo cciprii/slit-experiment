@@ -1,92 +1,107 @@
     1: """Interactive desktop controls for the double-slit experiment."""
 
     1: import tkinter as tk
+    1: from functools import partial
+    1: from random import randrange
     1: from time import monotonic
 
     1: from PIL import Image, ImageTk
 
     1: from .animation import probe_at, render_waves
-    1: from .controls import control_size, resize_controls, select_value
+    1: from .controls import control_size, positive_number, resize_controls, select_value
     1: from .detector import BACKGROUND, FRAME_SIZE, LEFT, TEXT, WIDTH, render
     1: from .experiment import (
            DISTANCE_CM, SEPARATION_UM, SLIT_WIDTH_UM, SOURCE_CM, WAVELENGTH_NM,
            Experiment, width_limit,
        )
-    1: from .snapshot import render_snapshot
+    1: from .exposure import DEFAULT_RATE, DEFAULT_SEED, DEFAULT_TARGET, MAX_RATE, MAX_TARGET, Exposure
+    1: from .snapshot import PhotonScreen
     1: from .viewport import Viewport
 
 
     1: def main() -> None:
            """Open the desktop window and update the pattern as sliders move."""
-   11:     root = tk.Tk()
-   11:     root.title("Double slit | 2D experiment")
-   11:     root.configure(bg=BACKGROUND)
-   11:     root.minsize(720, 540)
-   11:     root.rowconfigure(0, weight=1)
-   44:     for column in range(3):
-   33:         root.columnconfigure(column, weight=1, uniform="controls")
-   22:     display = tk.Canvas(root, bg=BACKGROUND, borderwidth=0, highlightthickness=0,
-   11:                         width=FRAME_SIZE[0], height=FRAME_SIZE[1], cursor="crosshair")
-   11:     display.grid(row=0, column=0, columnspan=3, sticky="nsew")
-   11:     picture = display.create_image(0, 0, anchor="nw")
-   11:     viewport = Viewport.fit(*FRAME_SIZE)
+   14:     root = tk.Tk()
+   14:     root.title("Double slit | 2D experiment")
+   14:     root.configure(bg=BACKGROUND)
+   14:     root.minsize(720, 540)
+   14:     root.rowconfigure(0, weight=1)
+   56:     for column in range(3):
+   42:         root.columnconfigure(column, weight=1, uniform="controls")
+   28:     display = tk.Canvas(root, bg=BACKGROUND, borderwidth=0, highlightthickness=0,
+   14:                         width=FRAME_SIZE[0], height=FRAME_SIZE[1], cursor="crosshair")
+   14:     display.grid(row=0, column=0, columnspan=3, sticky="nsew")
+   14:     picture = display.create_image(0, 0, anchor="nw")
+   14:     viewport = Viewport.fit(*FRAME_SIZE)
            frame: Image.Image
-   11:     resize_pending = False
-   11:     defaults = Experiment()
-   11:     probe = WIDTH // 2
-   11:     view = "waves"
-   11:     playing = True
-   11:     ideal = False
-   11:     upper_open = lower_open = True
-   11:     seconds = 0.0
-   11:     previous = monotonic()
-   11:     timer = None
-   11:     sliders = []
-   11:     controls = (
-   11:         ("Wavelength (nm)", WAVELENGTH_NM, defaults.wavelength_nm),
-   11:         ("Slit separation (µm)", SEPARATION_UM, defaults.separation_um),
-   11:         ("Slits to screen (cm)", DISTANCE_CM, defaults.distance_cm),
-   11:         ("Source to slits (cm)", SOURCE_CM, defaults.source_cm),
-   11:         ("Slit width (µm)", SLIT_WIDTH_UM, defaults.slit_width_um),
+   14:     resize_pending = False
+   14:     defaults = Experiment()
+   14:     probe = WIDTH // 2
+   14:     view = "waves"
+   14:     playing = True
+   14:     collecting = False
+   14:     screen = None
+   14:     seed = DEFAULT_SEED
+   14:     rate = DEFAULT_RATE
+   14:     warning = ""
+   14:     ideal = False
+   14:     upper_open = lower_open = True
+   14:     seconds = 0.0
+   14:     previous = monotonic()
+   14:     timer = None
+   14:     sliders = []
+   14:     controls = (
+   14:         ("Wavelength (nm)", WAVELENGTH_NM, defaults.wavelength_nm),
+   14:         ("Slit separation (µm)", SEPARATION_UM, defaults.separation_um),
+   14:         ("Slits to screen (cm)", DISTANCE_CM, defaults.distance_cm),
+   14:         ("Source to slits (cm)", SOURCE_CM, defaults.source_cm),
+   14:         ("Slit width (µm)", SLIT_WIDTH_UM, defaults.slit_width_um),
            )
-   66:     for index, (name, limits, _) in enumerate(controls):
-  110:         slider = tk.Scale(root, from_=limits[0], to=limits[1], label=name,
-   55:                           orient="horizontal", resolution=1,
-   55:                           bg=BACKGROUND, fg=TEXT, troughcolor="#334455",
-   55:                           activebackground="#319f98", highlightthickness=0)
-   55:         slider.grid(row=1 + index // 3, column=index % 3)
-   55:         slider.bind("<Button-1>", select_value)
-   55:         sliders.append(slider)
+   84:     for index, (name, limits, _) in enumerate(controls):
+  140:         slider = tk.Scale(root, from_=limits[0], to=limits[1], label=name,
+   70:                           orient="horizontal", resolution=1,
+   70:                           bg=BACKGROUND, fg=TEXT, troughcolor="#334455",
+   70:                           activebackground="#319f98", highlightthickness=0)
+   70:         slider.grid(row=2 + index // 3, column=index % 3)
+   70:         slider.bind("<Button-1>", select_value)
+   70:         sliders.append(slider)
 
-   11:     wavelength, separation, distance, source, width = sliders
-   11:     current_limit = SLIT_WIDTH_UM[1]
+   14:     wavelength, separation, distance, source, width = sliders
+   14:     current_limit = SLIT_WIDTH_UM[1]
 
-   11:     def settings() -> Experiment:
+   14:     def settings() -> Experiment:
                """Read a valid geometry, narrowing the width range if the slits approach."""
                nonlocal current_limit
-   80:         spacing = separation.get()
-   80:         limit = width_limit(spacing)
-   80:         if limit != current_limit:
+  135:         spacing = separation.get()
+  135:         limit = width_limit(spacing)
+  135:         if limit != current_limit:
     2:             current_limit = limit
     2:             width.configure(to=limit)
-  160:         return Experiment(wavelength.get(), spacing, distance.get(), source.get(),
-   80:                           min(width.get(), limit), ideal, upper_open, lower_open)
+  270:         return Experiment(wavelength.get(), spacing, distance.get(), source.get(),
+  135:                           min(width.get(), limit), ideal, upper_open, lower_open)
 
-   11:     def fit_controls(event: tk.Event) -> None:
+   14:     def fit_controls(event: tk.Event) -> None:
                """React only to changes in the window size, not child widget geometry."""
                nonlocal size
     4:         if event.widget is root:
     3:             new_size = control_size(event.width, event.height)
     3:             if new_size != size:
     2:                 size = new_size
-    2:                 resize_controls(sliders, buttons, size)
+    2:                 resize_all()
 
-   11:     def paint() -> None:
+   14:     def resize_all() -> None:
+               """Scale the optical and photon controls with the same pixel font."""
+   16:         resize_controls(sliders, buttons, size)
+   80:         for widget in fields:
+   64:             widget.configure(font=("DejaVu Sans", -size))
+   64:             widget.grid_configure(pady=(0, size))
+
+   14:     def paint() -> None:
                """Display the current frame at the canvas scale without advancing time."""
-   80:         display.image = ImageTk.PhotoImage(viewport.project(frame))
-   80:         display.itemconfigure(picture, image=display.image)
+  115:         display.image = ImageTk.PhotoImage(viewport.project(frame))
+  115:         display.itemconfigure(picture, image=display.image)
 
-   11:     def resize() -> None:
+   14:     def resize() -> None:
                """Apply the latest canvas size, including while paused or showing the graph."""
                nonlocal viewport, resize_pending
     3:         resize_pending = False
@@ -94,160 +109,254 @@
     3:         display.coords(picture, viewport.left, viewport.top)
     3:         paint()
 
-   11:     def request_resize(_event: tk.Event) -> None:
+   14:     def request_resize(_event: tk.Event) -> None:
                """Combine consecutive geometry events into one redraw at idle."""
                nonlocal resize_pending
     4:         if not resize_pending:
     3:             resize_pending = True
     3:             display.after_idle(resize)
 
-   11:     def update() -> None:
-               """Render the selected view at its original resolution before scaling."""
-               nonlocal frame
-   77:         setup = settings()
-   77:         if view == "waves":
-   36:             frame = render_waves(setup, seconds, probe)
-               else:
-   41:             state = "normal" if setup.first_minimum() is not None else "disabled"
-   41:             playback.configure(text="Find dark band", state=state)
-   41:             frame = render_snapshot(setup, probe) if view == "photons" else render(setup, probe)
-   77:         paint()
+   14:     def sync_setup(setup: Experiment) -> None:
+               """Discard the old detector as soon as the optical settings change."""
+               nonlocal screen, collecting, warning
+  131:         if screen is not None and screen.run.setup != setup:
+    5:             screen = None
+    5:             collecting = False
+    5:             warning = ""
 
-   11:     def request_update(_value: str) -> None:
+   14:     def photon_frame(setup: Experiment, elapsed: float) -> Image.Image:
+               """Accumulate the current frame and synchronize controls with the detector."""
+               nonlocal screen, collecting
+   42:         if screen is None:
+   14:             screen = PhotonScreen(Exposure(setup, seed=seed))
+   42:         run = screen.run
+   42:         if collecting:
+    9:             run.advance(elapsed, rate)
+    9:             collecting = run.available
+   42:         enabled = "normal" if run.available else "disabled"
+   42:         start.configure(text="Pause" if collecting else "Play", state=enabled)
+   42:         step.configure(state="disabled" if collecting else enabled)
+   42:         finish.configure(state=enabled)
+   42:         target_field.configure(state="disabled" if collecting or run.hits else "normal")
+   42:         rate_field.configure(state="disabled" if collecting else "normal")
+   42:         return screen.render(probe, warning)
+
+   14:     def update(elapsed: float = 0.0) -> None:
+               """Redraw the selected view and advance only an active exposure."""
+               nonlocal frame
+  112:         setup = settings()
+  112:         sync_setup(setup)
+  112:         if view == "waves":
+   39:             frame = render_waves(setup, seconds, probe)
+               else:
+   73:             state = "normal" if setup.first_minimum() is not None else "disabled"
+   73:             playback.configure(text="Find dark band", state=state)
+   73:             frame = photon_frame(setup, elapsed) if view == "photons" else render(setup, probe)
+  112:         paint()
+
+   14:     def request_update(_value: str) -> None:
                """Let the next frame read the latest slider values after a burst of input."""
                nonlocal timer
   207:         if timer is None:
-    8:             timer = root.after(12, tick)
+    7:             timer = root.after(12, tick)
 
-   11:     def tick() -> None:
-               """Render one pending change or advance the animation using elapsed time."""
+   14:     def animating() -> bool:
+               """Report whether the visible view needs another frame."""
+   97:         return (view == "waves" and playing) or (view == "photons" and collecting)
+
+   14:     def tick() -> None:
+               """Drive waves or photon arrivals from one elapsed-time clock."""
                nonlocal seconds, previous, timer
-   13:         timer = None
-   13:         if not (view == "waves" and playing):
-    8:             update()
-    8:             return
-    5:         now = monotonic()
-    5:         seconds += now - previous
-    5:         previous = now
-    5:         update()
-               # Account for the render time and leave Tk time to process pointer events.
-    5:         render_ms = round(1000 * (monotonic() - now))
-    5:         timer = root.after(max(8, 33 - render_ms), tick)
+   16:         timer = None
+   16:         now = monotonic()
+   16:         elapsed = now - previous if animating() else 0.0
+   16:         previous = now
+   16:         if view == "waves":
+    6:             seconds += elapsed
+   16:         update(elapsed)
+   16:         if animating():
+    7:             render_ms = round(1000 * (monotonic() - now))
+    7:             timer = root.after(max(8, 33 - render_ms), tick)
 
-   11:     def refresh_playback() -> None:
-               """Keep exactly one animation timer while the wave view is playing."""
-               nonlocal timer, previous
-   37:         if timer is not None:
-    8:             root.after_cancel(timer)
-    8:             timer = None
-   37:         if view == "waves":
-   23:             playback.configure(text="Pause" if playing else "Resume", state="normal")
-   37:         switch.configure(text="Intensity graph" if view == "waves" else "Wave animation")
-   37:         photons.configure(text="Intensity graph" if view == "photons" else "Photon hits")
-   37:         update()
-   37:         if view == "waves" and playing:
-   14:             previous = monotonic()
-   14:             timer = root.after(24, tick)
+   14:     def refresh_playback() -> None:
+               """Restart just the visible clock, excluding time spent paused or away."""
+               nonlocal timer, previous, collecting
+   65:         if timer is not None:
+   15:             root.after_cancel(timer)
+   15:             timer = None
+   65:         if view == "photons":
+   28:             panel.grid()
+               else:
+   37:             collecting = False
+   37:             panel.grid_remove()
+   65:         if view == "waves":
+   26:             playback.configure(text="Pause" if playing else "Resume", state="normal")
+   65:         switch.configure(text="Intensity graph" if view == "waves" else "Wave animation")
+   65:         photons.configure(text="Intensity graph" if view == "photons" else "Photon hits")
+   65:         update()
+   65:         if animating():
+   23:             previous = monotonic()
+   23:             timer = root.after(24, tick)
 
-   11:     def playback_or_probe() -> None:
-               """Control the wave clock or pin a static view to the first dark band."""
+   14:     def collect(action: str) -> None:
+               """Start, pause, step or finish the run using validated input fields."""
+               nonlocal collecting, screen, rate, warning
+   19:         warning = ""
+   19:         setup = settings()
+   19:         sync_setup(setup)
+   19:         if action == "play" and collecting:
+    1:             collecting = False
+               else:
+   18:             try:
+   18:                 target = positive_number(target_value.get(), "Target", MAX_TARGET)
+   17:                 if action == "play":
+    7:                     rate = positive_number(rate_value.get(), "Rate", MAX_RATE)
+    2:             except ValueError as error:
+    2:                 warning = str(error)
+    2:                 update()
+    2:                 return
+   16:             if screen is None or screen.run.target != target:
+    5:                 screen = PhotonScreen(Exposure(setup, target, seed))
+   16:             run = screen.run
+   16:             collecting = action == "play" and run.available
+   16:             if not collecting:
+   10:                 run.add(1 if action == "step" else run.target)
+   17:         refresh_playback()
+
+   14:     def clear(new_seed: bool = False) -> None:
+               """Stop the exposure, optionally changing the seed while keeping the probe."""
+               nonlocal screen, collecting, seed, warning
+   21:         screen = None
+   21:         collecting = False
+   21:         warning = ""
+   21:         if new_seed:
+    1:             seed = (seed + randrange(1, 1_000_000)) % 1_000_000
+   21:         refresh_playback()
+
+   14:     def playback_or_probe() -> None:
+               """Control the wave clock or pin the detector to the first dark band."""
                nonlocal playing, probe
-   10:         if view == "waves":
+   11:         if view == "waves":
     7:             playing = not playing
     7:             refresh_playback()
                else:
-    3:             minimum = settings().first_minimum()
-    3:             if minimum is not None:
-    3:                 probe = minimum
-    3:                 update()
+    4:             minimum = settings().first_minimum()
+    4:             if minimum is not None:
+    4:                 probe = minimum
+    4:                 update()
 
-   11:     def toggle_view() -> None:
+   14:     def toggle_view() -> None:
                """Return to the wave diagram or inspect its intensity graph."""
                nonlocal view
    11:         view = "intensity" if view == "waves" else "waves"
    11:         refresh_playback()
 
-   11:     def toggle_photons() -> None:
+   14:     def toggle_photons() -> None:
                """Compare a seeded exposure with the intensity at the same probe."""
                nonlocal view
-    4:         view = "intensity" if view == "photons" else "photons"
-    4:         refresh_playback()
+    9:         view = "intensity" if view == "photons" else "photons"
+    9:         refresh_playback()
 
-   11:     def select_model(use_ideal: bool) -> None:
+   14:     def select_model(use_ideal: bool) -> None:
                """Retain the chosen physical width while comparing with point openings."""
                nonlocal ideal
-   19:         ideal = use_ideal
-   19:         model.configure(text="Use finite slits" if ideal else "Use ideal slits")
-   19:         width.configure(state="disabled" if ideal else "normal")
+   24:         ideal = use_ideal
+   24:         model.configure(text="Use finite slits" if ideal else "Use ideal slits")
+   24:         width.configure(state="disabled" if ideal else "normal")
 
-   11:     def toggle_model() -> None:
+   14:     def toggle_model() -> None:
                """Switch models at the current probe and phase without disturbing playback."""
-    4:         select_model(not ideal)
-    4:         update()
+    5:         select_model(not ideal)
+    5:         update()
 
-   11:     def set_shutters(upper: bool, lower: bool) -> None:
+   14:     def set_shutters(upper: bool, lower: bool) -> None:
                """Synchronize both shutters and show the next action on each button."""
                nonlocal upper_open, lower_open
-   25:         upper_open, lower_open = upper, lower
-  100:         for button, name, opened in ((upper_button, "upper", upper),
-   25:                                      (lower_button, "lower", lower)):
-   50:             action = "Close" if opened else "Open"
-   50:             button.configure(text=f"{action} {name} slit", bg="#234456" if opened else "#724432")
+   29:         upper_open, lower_open = upper, lower
+  116:         for button, name, opened in ((upper_button, "upper", upper),
+   29:                                      (lower_button, "lower", lower)):
+   58:             action = "Close" if opened else "Open"
+   58:             button.configure(text=f"{action} {name} slit", bg="#234456" if opened else "#724432")
 
-   11:     def toggle_upper() -> None:
+   14:     def toggle_upper() -> None:
                """Change only the upper opening while keeping the probe and clock fixed."""
     5:         set_shutters(not upper_open, lower_open)
     5:         update()
 
-   11:     def toggle_lower() -> None:
+   14:     def toggle_lower() -> None:
                """Change only the lower opening while keeping the probe and clock fixed."""
     5:         set_shutters(upper_open, not lower_open)
     5:         update()
 
-   11:     def measure(event: tk.Event) -> None:
+   14:     def measure(event: tk.Event) -> None:
                """Pin the probe at the nearest sample, clamping drags to the screen."""
                nonlocal probe
    10:         x, y = viewport.frame_point(event.x, event.y)
    10:         probe = probe_at(y) if view == "waves" else min(WIDTH, max(0, x - LEFT))
    10:         update()
 
-   11:     def reset() -> None:
+   14:     def reset() -> None:
                """Restore the optical defaults and move the probe to the centre."""
-               nonlocal probe, seconds
-   15:         select_model(False)
-   15:         set_shutters(True, True)
-   15:         probe = WIDTH // 2
-   15:         seconds = 0.0
-   90:         for slider, (_, _, initial) in zip(sliders, controls):
-   75:             slider.set(initial)
-   15:         refresh_playback()
+               nonlocal probe, seconds, seed
+   19:         seed = DEFAULT_SEED
+   19:         target_value.set(str(DEFAULT_TARGET))
+   19:         rate_value.set(str(DEFAULT_RATE))
+   19:         select_model(False)
+   19:         set_shutters(True, True)
+   19:         probe = WIDTH // 2
+   19:         seconds = 0.0
+  114:         for slider, (_, _, initial) in zip(sliders, controls):
+   95:             slider.set(initial)
+   19:         clear()
 
-   11:     display.bind("<Configure>", request_resize)
-   11:     display.bind("<Button-1>", measure)
-   11:     display.bind("<B1-Motion>", measure)
-   11:     toolbar = tk.Frame(root, bg=BACKGROUND)
-   11:     toolbar.grid(row=3, column=0, columnspan=3, sticky="ew", padx=8)
-   11:     style = dict(bg="#234456", fg=TEXT, activebackground="#319f98", relief="flat")
-   11:     playback = tk.Button(toolbar, command=playback_or_probe, **style)
-   11:     switch = tk.Button(toolbar, command=toggle_view, **style)
-   11:     reset_button = tk.Button(toolbar, text="Reset experiment", command=reset, **style)
-   11:     options = tk.Frame(root, bg=BACKGROUND)
-   11:     options.grid(row=2, column=2)
-   11:     model = tk.Button(options, command=toggle_model, width=17, **style)
-   11:     model.grid(row=0, column=0)
-   11:     upper_button = tk.Button(toolbar, command=toggle_upper, **style)
-   11:     lower_button = tk.Button(toolbar, command=toggle_lower, **style)
-   11:     actions = (playback, switch, upper_button, lower_button, reset_button)
-   66:     for column, button in enumerate(actions):
-   55:         toolbar.columnconfigure(column, weight=1, uniform="actions")
-   55:         button.grid(row=0, column=column, sticky="ew", padx=4)
-   11:     photons = tk.Button(options, command=toggle_photons, width=17, **style)
-   11:     photons.grid(row=1, column=0)
-   11:     buttons = (*actions, model, photons)
-   11:     size = 14
-   11:     resize_controls(sliders, buttons, size)
-   11:     root.bind("<Configure>", fit_controls)
-   11:     reset()
-   66:     for slider in sliders:
-   55:         slider.configure(command=request_update)
-   11:     root.mainloop()
+   14:     display.bind("<Configure>", request_resize)
+   14:     display.bind("<Button-1>", measure)
+   14:     display.bind("<B1-Motion>", measure)
+   14:     toolbar = tk.Frame(root, bg=BACKGROUND)
+   14:     toolbar.grid(row=4, column=0, columnspan=3, sticky="ew", padx=8)
+   14:     style = dict(bg="#234456", fg=TEXT, activebackground="#319f98", relief="flat")
+   14:     playback = tk.Button(toolbar, command=playback_or_probe, **style)
+   14:     switch = tk.Button(toolbar, command=toggle_view, **style)
+   14:     reset_button = tk.Button(toolbar, text="Reset experiment", command=reset, **style)
+   14:     options = tk.Frame(root, bg=BACKGROUND)
+   14:     options.grid(row=3, column=2)
+   14:     model = tk.Button(options, command=toggle_model, width=17, **style)
+   14:     model.grid(row=0, column=0)
+   14:     upper_button = tk.Button(toolbar, command=toggle_upper, **style)
+   14:     lower_button = tk.Button(toolbar, command=toggle_lower, **style)
+   14:     actions = (playback, switch, upper_button, lower_button, reset_button)
+   84:     for column, button in enumerate(actions):
+   70:         toolbar.columnconfigure(column, weight=1, uniform="actions")
+   70:         button.grid(row=0, column=column, sticky="ew", padx=4)
+   14:     photons = tk.Button(options, command=toggle_photons, width=17, **style)
+   14:     photons.grid(row=1, column=0)
+   14:     panel = tk.Frame(root, bg=BACKGROUND)
+   14:     panel.grid(row=1, column=0, columnspan=3, sticky="ew", padx=8)
+   14:     target_value, rate_value = tk.StringVar(), tk.StringVar()
+   14:     fields = []
+   42:     for column, name, value in ((0, "Target", target_value), (2, "Hits/s", rate_value)):
+   28:         label = tk.Label(panel, text=name, bg=BACKGROUND, fg=TEXT)
+   28:         label.grid(row=0, column=column, padx=4)
+   56:         field = tk.Entry(panel, textvariable=value, width=7, justify="center",
+   28:                          bg="#234456", fg=TEXT, insertbackground=TEXT, relief="flat",
+   28:                          disabledbackground="#192e3e", disabledforeground="#a8bbce")
+   28:         field.grid(row=0, column=column + 1, padx=4)
+   28:         fields.extend((label, field))
+   14:     _, target_field, _, rate_field = fields
+   14:     step = tk.Button(panel, text="+1 photon", command=partial(collect, "step"), **style)
+   14:     start = tk.Button(panel, command=partial(collect, "play"), **style)
+   14:     finish = tk.Button(panel, text="Finish", command=partial(collect, "finish"), **style)
+   14:     erase = tk.Button(panel, text="Clear", command=clear, **style)
+   14:     shuffle = tk.Button(panel, text="New seed", command=partial(clear, True), **style)
+   14:     exposure_buttons = (step, start, finish, erase, shuffle)
+   84:     for column, button in enumerate(exposure_buttons, start=4):
+   70:         panel.columnconfigure(column, weight=1, uniform="exposure")
+   70:         button.grid(row=0, column=column, sticky="ew", padx=3)
+   14:     buttons = (*actions, model, photons, *exposure_buttons)
+   14:     size = 14
+   14:     resize_all()
+   14:     root.bind("<Configure>", fit_controls)
+   14:     reset()
+   84:     for slider in sliders:
+   70:         slider.configure(command=request_update)
+   14:     root.mainloop()

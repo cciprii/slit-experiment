@@ -17,7 +17,7 @@
 
     1: def width_limit(separation_um: int) -> int:
            """Keep at least one micrometre of barrier between the two openings."""
-  364:     return min(SLIT_WIDTH_UM[1], separation_um - 1)
+  489:     return min(SLIT_WIDTH_UM[1], separation_um - 1)
 
 
     3: @dataclass(frozen=True)
@@ -35,46 +35,46 @@
 
     1:     def __post_init__(self) -> None:
                """Reject invalid dimensions, overlapping openings and invalid model choices."""
- 1854:         for value, (low, high), name in (
-  334:             (self.wavelength_nm, WAVELENGTH_NM, "Wavelength (nm)"),
-  334:             (self.separation_um, SEPARATION_UM, "Slit separation (µm)"),
-  334:             (self.distance_cm, DISTANCE_CM, "Screen distance (cm)"),
-  334:             (self.source_cm, SOURCE_CM, "Source distance (cm)"),
-  334:             (self.slit_width_um, SLIT_WIDTH_UM, "Slit width (µm)"),
+ 2274:         for value, (low, high), name in (
+  404:             (self.wavelength_nm, WAVELENGTH_NM, "Wavelength (nm)"),
+  404:             (self.separation_um, SEPARATION_UM, "Slit separation (µm)"),
+  404:             (self.distance_cm, DISTANCE_CM, "Screen distance (cm)"),
+  404:             (self.source_cm, SOURCE_CM, "Source distance (cm)"),
+  404:             (self.slit_width_um, SLIT_WIDTH_UM, "Slit width (µm)"),
                ):
- 1570:             if type(value) is not int or not low <= value <= high:
+ 1920:             if type(value) is not int or not low <= value <= high:
    50:                 raise ValueError(f"{name} must be an integer from {low} to {high}.")
-  284:         if self.slit_width_um > width_limit(self.separation_um):
+  354:         if self.slit_width_um > width_limit(self.separation_um):
     2:             raise ValueError("Slit width must be less than centre separation.")
-  282:         if type(self.ideal) is not bool:
+  352:         if type(self.ideal) is not bool:
     1:             raise ValueError("The ideal model flag must be a boolean.")
-  281:         if type(self.upper_open) is not bool or type(self.lower_open) is not bool:
+  351:         if type(self.upper_open) is not bool or type(self.lower_open) is not bool:
    10:             raise ValueError("Each slit must be either open or closed.")
 
     2:     @property
     2:     def slit_status(self) -> str:
                """Name the open paths consistently in the diagram and intensity graph."""
-  108:         if self.upper_open and self.lower_open:
-   81:             return "Double slit"
-   27:         if self.upper_open:
-    8:             return "Upper slit only"
-   19:         if self.lower_open:
+  156:         if self.upper_open and self.lower_open:
+  126:             return "Double slit"
+   30:         if self.upper_open:
+   10:             return "Upper slit only"
+   20:         if self.lower_open:
    10:             return "Lower slit only"
-    9:         return "Both slits closed"
+   10:         return "Both slits closed"
 
     2:     @property
     2:     def spacing_mm(self) -> float:
                """Return the nominal small-angle fringe period λL/d in millimetres."""
-13700:         return self.wavelength_nm * self.distance_cm / (100 * self.separation_um)
+13701:         return self.wavelength_nm * self.distance_cm / (100 * self.separation_um)
 
     1:     def first_minimum(self) -> int | None:
                """Find the first positive local minimum with both slits open, if visible."""
-   48:         if not (self.upper_open and self.lower_open):
-    9:             return None
-   39:         values = self.profile()
- 2888:         for index in range(len(values) // 2 + 1, len(values) - 1):
- 2887:             if values[index - 1] > values[index] <= values[index + 1]:
-   38:                 return index
+   81:         if not (self.upper_open and self.lower_open):
+   10:             return None
+   71:         values = self.profile()
+ 4778:         for index in range(len(values) // 2 + 1, len(values) - 1):
+ 4777:             if values[index - 1] > values[index] <= values[index + 1]:
+   70:                 return index
     1:         return None
 
     2:     @lru_cache(maxsize=8)

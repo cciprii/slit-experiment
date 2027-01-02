@@ -29,3 +29,12 @@ def select_value(event: tk.Event) -> None:
     if slider.identify(event.x, event.y) in ("trough1", "trough2"):
         # Tk's coordinate-aware get accounts for the handle size and end stops.
         slider.set(slider.tk.call(str(slider), "get", event.x, event.y))
+
+
+def positive_number(text: str, name: str, limit: int) -> int:
+    """Parse a bounded decimal field without converting arbitrarily long input."""
+    digits = text.strip().lstrip("0")
+    if (digits.isascii() and digits.isdecimal() and len(digits) <= len(str(limit))
+            and int(digits) <= limit):
+        return int(digits)
+    raise ValueError(f"{name} must be a whole number from 1 to {limit:,}.")
