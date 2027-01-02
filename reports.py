@@ -76,7 +76,8 @@ if __name__ == "__main__":
     from slit.animation import NM_PER_PIXEL, SPEED, render_waves
     from slit.detector import render
     from slit.experiment import Experiment
-    from slit.snapshot import render_snapshot
+    from slit.exposure import Exposure
+    from slit.snapshot import PhotonScreen, render_snapshot
 
     setup = Experiment()
     period = setup.wavelength_nm / NM_PER_PIXEL / SPEED
@@ -90,6 +91,17 @@ if __name__ == "__main__":
     render(Experiment(), 460).save(DOCS / "dark.png")
     render(Experiment(distance_cm=75), 460).save(DOCS / "bright.png")
     render(Experiment(distance_cm=75, ideal=True), 460).save(DOCS / "ideal.png")
+
+    # Render one run throughout, pausing briefly at the first and final hits.
+    run = Exposure(setup)
+    screen = PhotonScreen(run)
+    run.add()
+    arrivals = [screen.render()]
+    for count in range(250, run.target + 1, 250):
+        run.add(count - len(run.hits))
+        arrivals.append(screen.render())
+    arrivals[0].save(DOCS / "arrivals.gif", save_all=True, append_images=arrivals[1:],
+                     duration=[800] + [100] * (len(arrivals) - 2) + [1600], loop=0)
 
     # Keep the first dark band pinned while blocking the lower path.
     probe = setup.first_minimum()

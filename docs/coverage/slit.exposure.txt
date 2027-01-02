@@ -1,0 +1,55 @@
+    1: """Accumulate detections for one optical setup, target and random seed."""
+
+    1: from math import isfinite
+
+    1: from .experiment import Experiment
+    1: from .photons import PhotonSampler
+
+    1: DEFAULT_SEED = 42
+    1: DEFAULT_TARGET = 10_000
+    1: DEFAULT_RATE = 1_000
+    1: MAX_TARGET = 100_000
+    1: MAX_RATE = 10_000
+
+
+    2: class Exposure:
+    1:     """A bounded sequence of detector hits and the corresponding bin counts."""
+
+    3:     def __init__(self, setup: Experiment, target: int = DEFAULT_TARGET,
+    2:                  seed: int = DEFAULT_SEED):
+               """Start empty with a fresh sampling stream for the selected experiment."""
+   58:         if type(target) is not int or not 1 <= target <= MAX_TARGET:
+    5:             raise ValueError(f"Choose a target from 1 to {MAX_TARGET}.")
+   53:         self.setup = setup
+   53:         self.target = target
+   53:         self.seed = seed
+   53:         profile = setup.profile()
+   53:         self._sampler = PhotonSampler(profile, seed)
+   53:         self.hits: list[int] = []
+   53:         self.counts = [0] * len(profile)
+   53:         self._fraction = 0.0
+
+    2:     @property
+    2:     def available(self) -> bool:
+               """Allow further detections only with light and room below the target."""
+   60:         return (self.setup.upper_open or self.setup.lower_open) and len(self.hits) < self.target
+
+    1:     def add(self, count: int = 1) -> None:
+               """Append at most the remaining number of hits in their original order."""
+   62:         if type(count) is not int or count < 0:
+    3:             raise ValueError("The number of detections must be a non-negative integer.")
+   59:         hits = self._sampler.expose(min(count, self.target - len(self.hits)))
+   59:         self.hits.extend(hits)
+240262:         for index in hits:
+240203:             self.counts[index] += 1
+
+    1:     def advance(self, seconds: float, rate: int) -> None:
+               """Accumulate fractional arrivals across frames at the chosen hits per second."""
+   26:         if type(rate) is not int or not 1 <= rate <= MAX_RATE:
+    5:             raise ValueError(f"Choose a rate from 1 to {MAX_RATE}.")
+   21:         if type(seconds) not in (int, float) or not isfinite(seconds) or seconds < 0:
+    5:             raise ValueError("Elapsed time must be finite and non-negative.")
+   16:         due = self._fraction + min(seconds, self.target) * rate
+   16:         whole = int(due)
+   16:         self._fraction = due - whole
+   16:         self.add(whole)

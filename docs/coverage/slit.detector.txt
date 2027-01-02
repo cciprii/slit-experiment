@@ -16,44 +16,44 @@
 
     1: def intensity_color(intensity: float) -> tuple[int, int, int]:
            """Map a normalized intensity to the shared teal display scale."""
-117626:     return (8 + round(106 * intensity), 15 + round(220 * intensity),
-58813:             26 + round(194 * intensity))
+119228:     return (8 + round(106 * intensity), 15 + round(220 * intensity),
+59614:             26 + round(194 * intensity))
 
 
     1: def readout(probe: int, profile: tuple[float, ...]) -> str:
            """Format the position and relative intensity of a detector sample."""
-  100:     mm = probe / SAMPLES_PER_MM - HALF_SCREEN_MM
-  100:     return f"Probe   {mm:+.3f} mm       Relative intensity   {profile[probe]:.1%}"
+  101:     mm = probe / SAMPLES_PER_MM - HALF_SCREEN_MM
+  101:     return f"Probe   {mm:+.3f} mm       Relative intensity   {profile[probe]:.1%}"
 
 
     1: def render(setup: Experiment, probe: int = WIDTH // 2) -> Image.Image:
            """Plot the pattern and mark a zero-based detector sample in amber."""
-   64:     if type(probe) is not int or not 0 <= probe <= WIDTH:
+   65:     if type(probe) is not int or not 0 <= probe <= WIDTH:
     5:         raise ValueError("Choose a sample on the detector.")
-   59:     image = Image.new("RGB", FRAME_SIZE, BACKGROUND)
-   59:     draw = ImageDraw.Draw(image)
-   59:     label = ImageFont.load_default(size=15)
-   59:     title = ImageFont.load_default(size=22)
-   59:     draw.text((LEFT, 22), f"{setup.slit_status}   /   Wave intensity", TEXT, font=title)
-   59:     model = "Ideal slits" if setup.ideal else f"Fresnel   /   {setup.slit_width_um} microns wide"
-   59:     if setup.upper_open and setup.lower_open:
-   45:         model += f"      Nominal period   {setup.spacing_mm:.3f} mm"
-   59:     draw.text((LEFT + WIDTH, 26), model, "#74ebdc", font=label, anchor="ra")
-   59:     curve = []
-   59:     profile = setup.profile()
-47318:     for offset, intensity in enumerate(profile):
-47259:         x = LEFT + offset
-47259:         draw.line((x, 69, x, 196), intensity_color(intensity))
-47259:         curve.append((x, 316 - round(88 * intensity)))
+   60:     image = Image.new("RGB", FRAME_SIZE, BACKGROUND)
+   60:     draw = ImageDraw.Draw(image)
+   60:     label = ImageFont.load_default(size=15)
+   60:     title = ImageFont.load_default(size=22)
+   60:     draw.text((LEFT, 22), f"{setup.slit_status}   /   Wave intensity", TEXT, font=title)
+   60:     model = "Ideal slits" if setup.ideal else f"Fresnel   /   {setup.slit_width_um} microns wide"
+   60:     if setup.upper_open and setup.lower_open:
+   46:         model += f"      Nominal period   {setup.spacing_mm:.3f} mm"
+   60:     draw.text((LEFT + WIDTH, 26), model, "#74ebdc", font=label, anchor="ra")
+   60:     curve = []
+   60:     profile = setup.profile()
+48120:     for offset, intensity in enumerate(profile):
+48060:         x = LEFT + offset
+48060:         draw.line((x, 69, x, 196), intensity_color(intensity))
+48060:         curve.append((x, 316 - round(88 * intensity)))
 
-  236:     for level, y in (("1", 228), ("0.5", 272), ("0", 316)):
-  177:         draw.text((LEFT - 12, y), level, MUTED, font=label, anchor="rm")
-  177:         draw.line((LEFT, y, LEFT + WIDTH, y), "#344457")
-  708:     for mm in range(-HALF_SCREEN_MM, HALF_SCREEN_MM + 1, 2):
-  649:         x = LEFT + (HALF_SCREEN_MM + mm) * SAMPLES_PER_MM
-  649:         draw.line((x, 222, x, 322), "#566b7f" if mm == 0 else "#273747")
-  649:         draw.text((x, 335), str(mm), MUTED, font=label, anchor="mm")
-   59:     if setup.upper_open != setup.lower_open:
+  240:     for level, y in (("1", 228), ("0.5", 272), ("0", 316)):
+  180:         draw.text((LEFT - 12, y), level, MUTED, font=label, anchor="rm")
+  180:         draw.line((LEFT, y, LEFT + WIDTH, y), "#344457")
+  720:     for mm in range(-HALF_SCREEN_MM, HALF_SCREEN_MM + 1, 2):
+  660:         x = LEFT + (HALF_SCREEN_MM + mm) * SAMPLES_PER_MM
+  660:         draw.line((x, 222, x, 322), "#566b7f" if mm == 0 else "#273747")
+  660:         draw.text((x, 335), str(mm), MUTED, font=label, anchor="mm")
+   60:     if setup.upper_open != setup.lower_open:
     9:         reference = replace(setup, upper_open=True, lower_open=True).profile()
  7218:         points = [(LEFT + i, 316 - round(88 * v)) for i, v in enumerate(reference)]
   810:         for i in range(0, WIDTH, 9):
@@ -61,14 +61,14 @@
     9:         legend_x = LEFT if probe > WIDTH // 2 else LEFT + WIDTH
    18:         draw.text((legend_x, 206), "Dashed curve = both open", "#a1a5d6",
     9:                   font=label, anchor="la" if legend_x == LEFT else "ra")
-   59:     draw.line(curve, "#74ebdc", width=2)
-  118:     draw.text((LEFT + WIDTH // 2, 362), "Detector position (mm)", TEXT,
-   59:               font=label, anchor="mm")
-   59:     x, y = curve[probe]
-   59:     amber = "#ffca70"
-   59:     draw.polygon([(x - 5, 60), (x + 5, 60), (x, 67)], fill=amber)
-   59:     draw.line((x, 198, x, 320), amber)
-   59:     draw.ellipse((x - 5, y - 5, x + 5, y + 5), fill=BACKGROUND, outline=amber, width=2)
-   59:     draw.text((LEFT, 394), readout(probe, profile), amber, font=label)
-   59:     draw.text((LEFT + WIDTH, 394), "Click or drag to measure", MUTED, font=label, anchor="ra")
-   59:     return image
+   60:     draw.line(curve, "#74ebdc", width=2)
+  120:     draw.text((LEFT + WIDTH // 2, 362), "Detector position (mm)", TEXT,
+   60:               font=label, anchor="mm")
+   60:     x, y = curve[probe]
+   60:     amber = "#ffca70"
+   60:     draw.polygon([(x - 5, 60), (x + 5, 60), (x, 67)], fill=amber)
+   60:     draw.line((x, 198, x, 320), amber)
+   60:     draw.ellipse((x - 5, y - 5, x + 5, y + 5), fill=BACKGROUND, outline=amber, width=2)
+   60:     draw.text((LEFT, 394), readout(probe, profile), amber, font=label)
+   60:     draw.text((LEFT + WIDTH, 394), "Click or drag to measure", MUTED, font=label, anchor="ra")
+   60:     return image

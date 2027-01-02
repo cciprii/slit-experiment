@@ -58,6 +58,10 @@ Grow labels, handles, tracks and buttons together, limiting drag distance.
 
 Jump to a track click before Tk starts its normal handle drag.
 
+### `positive_number(text: str, name: str, limit: int) -> int`
+
+Parse a bounded decimal field without converting arbitrarily long input.
+
 ## [slit/desktop.py](../slit/desktop.py)
 
 Interactive desktop controls for the double-slit experiment.
@@ -74,6 +78,10 @@ Read a valid geometry, narrowing the width range if the slits approach.
 
 React only to changes in the window size, not child widget geometry.
 
+### `resize_all() -> None`
+
+Scale the optical and photon controls with the same pixel font.
+
 ### `paint() -> None`
 
 Display the current frame at the canvas scale without advancing time.
@@ -86,25 +94,45 @@ Apply the latest canvas size, including while paused or showing the graph.
 
 Combine consecutive geometry events into one redraw at idle.
 
-### `update() -> None`
+### `sync_setup(setup: Experiment) -> None`
 
-Render the selected view at its original resolution before scaling.
+Discard the old detector as soon as the optical settings change.
+
+### `photon_frame(setup: Experiment, elapsed: float) -> Image.Image`
+
+Accumulate the current frame and synchronize controls with the detector.
+
+### `update(elapsed: float=0.0) -> None`
+
+Redraw the selected view and advance only an active exposure.
 
 ### `request_update(_value: str) -> None`
 
 Let the next frame read the latest slider values after a burst of input.
 
+### `animating() -> bool`
+
+Report whether the visible view needs another frame.
+
 ### `tick() -> None`
 
-Render one pending change or advance the animation using elapsed time.
+Drive waves or photon arrivals from one elapsed-time clock.
 
 ### `refresh_playback() -> None`
 
-Keep exactly one animation timer while the wave view is playing.
+Restart just the visible clock, excluding time spent paused or away.
+
+### `collect(action: str) -> None`
+
+Start, pause, step or finish the run using validated input fields.
+
+### `clear(new_seed: bool=False) -> None`
+
+Stop the exposure, optionally changing the seed while keeping the probe.
 
 ### `playback_or_probe() -> None`
 
-Control the wave clock or pin a static view to the first dark band.
+Control the wave clock or pin the detector to the first dark band.
 
 ### `toggle_view() -> None`
 
@@ -190,6 +218,30 @@ Find the first positive local minimum with both slits open, if visible.
 
 Keep both-open normalization for every shutter state, including darkness.
 
+## [slit/exposure.py](../slit/exposure.py)
+
+Accumulate detections for one optical setup, target and random seed.
+
+### `Exposure`
+
+A bounded sequence of detector hits and the corresponding bin counts.
+
+### `__init__(self, setup: Experiment, target: int=DEFAULT_TARGET, seed: int=DEFAULT_SEED)`
+
+Start empty with a fresh sampling stream for the selected experiment.
+
+### `available(self) -> bool`
+
+Allow further detections only with light and room below the target.
+
+### `add(self, count: int=1) -> None`
+
+Append at most the remaining number of hits in their original order.
+
+### `advance(self, seconds: float, rate: int) -> None`
+
+Accumulate fractional arrivals across frames at the chosen hits per second.
+
 ## [slit/photons.py](../slit/photons.py)
 
 Sample individual detector positions from a discrete wave intensity profile.
@@ -216,15 +268,27 @@ Draw count detections in arrival order, returning no hits in darkness.
 
 ## [slit/snapshot.py](../slit/snapshot.py)
 
-Draw a repeatable photon exposure and inspect a small region of the screen.
+Draw live and completed exposures with a movable detector probe.
 
-### `_exposure(setup: Experiment) -> tuple[Image.Image, tuple[int, ...]]`
+### `PhotonScreen`
 
-Cache the unmarked image and exact counts so moving the probe adds no hits.
+Keep an incremental detector image for a single exposure.
 
 ### `render_snapshot(setup: Experiment, probe: int=WIDTH // 2) -> Image.Image`
 
+Render a completed default exposure for the lab manual and comparisons.
+
+### `_draw_probe(draw: ImageDraw.ImageDraw, counts: list[int], probe: int) -> None`
+
 Mark the probe and count hits within 0.100 mm, clipped to the detector.
+
+### `__init__(self, run: Exposure)`
+
+Draw the fixed scale and prepare a separate stream for vertical scatter.
+
+### `render(self, probe: int=WIDTH // 2, message: str='') -> Image.Image`
+
+Plot only new hits, then overlay the count, progress and current probe.
 
 ## [slit/viewport.py](../slit/viewport.py)
 

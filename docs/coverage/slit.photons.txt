@@ -7,22 +7,22 @@
 
     1: def cumulative_profile(intensities: tuple[float, ...]) -> tuple[float, ...]:
            """Return normalized cumulative weights, or an empty tuple for a dark screen."""
-   30:     if not intensities:
+   76:     if not intensities:
     1:         raise ValueError("The detector needs at least one sample.")
-12073:     for value in intensities:
-12049:         if type(value) not in (int, float) or value < 0 or not isfinite(value):
+48965:     for value in intensities:
+48895:         if type(value) not in (int, float) or value < 0 or not isfinite(value):
     5:             raise ValueError("Intensities must be finite, non-negative numbers.")
-   24:     peak = max(intensities)
-   24:     if peak == 0:
-    4:         return ()
+   70:     peak = max(intensities)
+   70:     if peak == 0:
+    6:         return ()
 
            # Scale first so even very bright samples cannot overflow the running sum.
-   20:     total = 0.0
-   20:     cumulative = []
- 9660:     for value in intensities:
- 9640:         total += value / peak
- 9640:         cumulative.append(total)
- 9680:     return tuple(weight / total for weight in cumulative)
+   64:     total = 0.0
+   64:     cumulative = []
+44948:     for value in intensities:
+44884:         total += value / peak
+44884:         cumulative.append(total)
+45012:     return tuple(weight / total for weight in cumulative)
 
 
     2: class PhotonSampler:
@@ -30,22 +30,22 @@
 
     1:     def __init__(self, intensities: tuple[float, ...], seed: int):
                """Prepare the distribution once and start a repeatable exposure."""
-   31:         if type(seed) is not int:
+   77:         if type(seed) is not int:
     4:             raise ValueError("The seed must be an integer.")
-   27:         self._random = Random(seed)
-   27:         self._cumulative = cumulative_profile(intensities)
+   73:         self._random = Random(seed)
+   73:         self._cumulative = cumulative_profile(intensities)
 
     1:     def detect(self) -> int | None:
                """Return one detector index, or None if no light reaches the detector."""
-90305:         if not self._cumulative:
+270545:         if not self._cumulative:
     1:             return None
                # The first endpoint strictly above the draw skips all zero-width bins.
-90304:         return bisect_right(self._cumulative, self._random.random())
+270544:         return bisect_right(self._cumulative, self._random.random())
 
     1:     def expose(self, count: int) -> tuple[int, ...]:
                """Draw count detections in arrival order, returning no hits in darkness."""
-   22:         if type(count) is not int or count < 0:
+   74:         if type(count) is not int or count < 0:
     5:             raise ValueError("The number of detections must be a non-negative integer.")
-   17:         if not self._cumulative:
-    3:             return ()
-90331:         return tuple(self.detect() for _ in range(count))
+   69:         if not self._cumulative:
+    5:             return ()
+270671:         return tuple(self.detect() for _ in range(count))
